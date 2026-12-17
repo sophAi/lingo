@@ -1,23 +1,39 @@
 # Lingo
 
-**Lingo** 是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）進行客製化改造的 Linux 桌面 XMPP 即時通訊軟體，目標提供經典類 Pidgin 的雙視窗與多分頁操作體驗，並針對現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
+**Lingo** 是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）客製化開發的 Linux 桌面 XMPP 即時通訊軟體，提供經典類 Pidgin 的雙視窗、多分頁與 MATE Panel 系統匣操作體驗，並針對現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
 
 ---
 
-## 核心特色與規劃功能
+## 核心特色與已實作功能
 
-### 1. 全鏈路加密能力
+### 1. 全鏈路加密與 OMEMO 安全自動模式
 * **端對端加密（E2EE）**：內建 **OMEMO（XEP-0384）**、**OMEMO 加密媒體分享（XEP-0454）**、**OpenPGP** 與 **DTLS-SRTP 語音／視訊通話加密（XEP-0320）**。
+* **OMEMO 安全自動模式（`omemo_auto_fallback`）**：開啟預設啟用 OMEMO 的一對一對話時自動偵測遠端 PEP `devicelist`；若對方**從未啟用過 OMEMO** 且處於連線狀態，自動降級為未加密對話並顯示非阻擋提示，待對方日後啟用 OMEMO 時自動切回加密；若對方曾有 OMEMO 裝置紀錄則保留嚴格警告以防止降級攻擊。
 * **傳輸通道加密**：支援 Direct TLS 與 STARTTLS。
-* **本機靜態資料庫保護（規劃實作中）**：透過 **SQLCipher**（AES-256）保護 `qlite` 本機資料庫（涵蓋帳號、訊息索引、OMEMO / OpenPGP 金鑰庫），並整合 `libsecret` 管理金鑰。
+* **本機靜態資料庫加密**：透過 **SQLCipher（AES-256）** 保護 `qlite` 本機資料庫（帳號、訊息索引、設定、對話與 OMEMO/OpenPGP 金鑰庫），並整合 `libsecret` 與 `LINGO_DB_KEY` 環境變數管理金鑰。
 
-### 2. 多媒體貼圖、傳檔與語音視訊
-* **剪貼簿貼圖與傳檔**：支援 **XEP-0363（HTTP File Upload）** 與 **XEP-0066（OOB）**，可直接貼上截圖／照片或傳送檔案。
-* **語音與視訊通話**：整合 **Jingle RTP（XEP-0166 / 0167）**、**ICE-UDP（XEP-0176）**、**STUN/TURN 自動探索（XEP-0215）** 與 GStreamer 音視訊管線。
+### 2. 類 Pidgin 雙視窗、系統匣與介面自訂
+* **經典雙視窗與多分頁**：獨立好友清單視窗（`BuddyListWindow`）搭配多分頁對話視窗（`MainWindow`），支援線上狀態分級排序、狀態訊息設定與未讀徽章。
+* **MATE Panel 系統匣常駐（SNI）**：使用系統 Pidgin 圖示提供常駐與新訊息閃動提示；點擊切換顯示好友清單，右鍵選單支援顯示好友清單、變更狀態、帳號設定、新訊息閃動、偏好設定與靜音切換。
+* **介面字型與大小自訂**：於偏好設定提供「好友清單」與「對話框」獨立字型家族與字體大小（`pt`）調整與一鍵重設。
 
-### 3. 自動歷史紀錄與經典操作介面
-* **合規 XHTML5 / XML 自動落盤（規劃實作中）**：自動將對話內容與本機永久快取的解密圖片／附件寫入標準 XHTML5 / XML 日誌檔（克服伺服器檔案暫存過期限制），並結合 **MAM（XEP-0313）** 與 **Message Carbons（XEP-0280）** 補齊多裝置離線訊息。
-* **類 Pidgin 桌面體驗（規劃實作中）**：獨立聯絡人清單視窗與多分頁對話視窗設計。
+### 3. 互動通知、頭像管理與多媒體相簿
+* **好友認證與注意提醒**：整合好友訂閱請求管理與 **XEP-0224「注意！」（Attention）** 按鈕及視窗／分頁提醒。
+* **自己與好友頭像**：支援 **XEP-0054（vCard）**／PEP 更新個人大頭貼（同步給遠端好友），並可自訂、恢復或儲存好友顯示頭像。
+* **圖片縮圖、燈箱放大與群組相簿**：對話中的圖片以縮圖呈現，點擊可開啟燈箱視窗放大檢視與瀏覽；短時間內連續多張圖片會自動群組為相簿格子檢視。
+* **剪貼簿貼圖、傳檔與語音視訊**：支援剪貼簿貼上圖片、**XEP-0363（HTTP File Upload）**、**XEP-0066（OOB）**、**Jingle RTP（XEP-0166 / 0167）**、**ICE-UDP（XEP-0176）** 與 **STUN/TURN（XEP-0215）** 語音／視訊通話。
+
+### 4. 原始 Pidgin 音效通知
+* **`notification-sound` 外掛（`libcanberra`）**：
+  * 新訊息／檔案（`receive.wav`，含焦點對話選擇與連發防抖動）
+  * 好友上線（`login.wav`，具備帳號連線後 12 秒防上線風暴靜默期與聯絡人去抖動）
+  * 「注意！」提醒（`alert.wav`）
+* 優先使用系統 `/usr/share/sounds/purple/`，同時將 5 份原始 Pidgin `.wav`（`alert`、`login`、`logout`、`receive`、`send`）打包於 `main/data/sounds/purple/` 並安裝至 `<datadir>/dino/sounds/purple/` 作為備援；偏好設定頁面可個別開關與即時試聽。
+
+### 5. XHTML5 自動日誌、定期打包備份與對話清理
+* **XHTML5 / XML 自動歷史紀錄（`plugins/xhtml-logger`）**：自動依帳號／對象／日期寫入標準每日 `.xhtml` 文字日誌至 `logs/`，並本機保存媒體檔案。
+* **定期／手動加密打包備份（`MaintenanceManager`）**：執行 SQLCipher `PRAGMA wal_checkpoint(TRUNCATE);` 後將加密資料庫、`logs/`、選用 `files/` 附件與 `backup-manifest.txt` 打包為 `.tar.gz`，支援自訂備份資料夾與自動份數輪替（保留最近 N 份）。
+* **對話清理與資料庫壓縮（`VACUUM`）**：支援依保留天數定期／手動清理過期對話，以及於好友清單右鍵對單一聯絡人執行「清除對話紀錄…」（可選清理前先自動備份、同時刪除未引用附件與 `.xhtml` 紀錄，並完整保留帳號與加密金鑰庫）。
 
 ---
 
@@ -29,18 +45,21 @@
 git clone https://github.com/sophAi/lingo.git
 cd lingo
 
-# 1. 安裝所有編譯與執行期相依套件（含 valac、GTK4、libadwaita、GStreamer、OMEMO、SQLCipher）
+# 1. 安裝所有編譯與執行期相依套件（含 valac、GTK4、libadwaita、GStreamer、OMEMO、SQLCipher、libcanberra、pidgin-data）
 ./scripts/install_deps.sh
 
 # 2. 驗證本機工具鏈與 pkg-config 模組
 ./scripts/check_deps.sh
 
-# 3. 設定與編譯
+# 3. 設定、編譯與執行單元測試
 meson setup build
 meson compile -C build
+meson test -C build --print-errorlogs
 
-# 4. 啟動原型
+# 4. 啟動 Lingo（可用 --profile 同時開啟多個獨立帳號設定檔進行測試）
 ./build/main/dino
+./build/main/dino --profile alice
+./build/main/dino --profile bob
 ```
 
 > 若只想先檢視將要安裝的套件清單而不執行安裝，可執行：
@@ -54,18 +73,18 @@ meson compile -C build
 
 | 目錄 | 說明 |
 | :--- | :--- |
-| `qlite/` | SQLite / SQLCipher 資料庫抽象封裝層 |
-| `xmpp-vala/` | Vala 實作的 XMPP 核心與各項 XEP 協定模組 |
-| `libdino/` | 核心商業邏輯（帳號、聯絡人、訊息、MAM、檔案傳輸、通話） |
-| `main/` | GTK4 / libadwaita 桌面使用者介面層 |
-| `plugins/` | 模組化外掛（`omemo`、`openpgp`、`http-files`、`ice`、`rtp`、`notification-sound` 等） |
+| `qlite/` | SQLite / SQLCipher（AES-256）資料庫抽象封裝層、金鑰提供者與測試 |
+| `xmpp-vala/` | Vala 實作的 XMPP 核心與各項 XEP 協定模組（含 XEP-0224、XEP-0054 等） |
+| `libdino/` | 核心商業邏輯（帳號、聯絡人、訊息、MAM、檔案傳輸、通話、維護備份／清理） |
+| `main/` | GTK4 / libadwaita 雙視窗桌面介面、SNI 系統匣、燈箱相簿與內附音效資產 |
+| `plugins/` | 模組化外掛（`omemo`、`openpgp`、`http-files`、`ice`、`rtp`、`notification-sound`、`xhtml-logger`） |
 | `scripts/` | 跨機相依檢查（`check_deps.sh`）與自動化安裝腳本（`install_deps.sh`） |
 
 ---
 
 ## 上游致謝與授權條款
 
-Lingo 基於上游專案 **[Dino](https://github.com/dino/dino)**（標籤 `v0.5.1`）進行開發與客製化，保留原始著作權聲明與授權條款：
+Lingo 基於上游專案 **[Dino](https://github.com/dino/dino)**（標籤 `v0.5.1`）進行開發與客製化，並整合源自 **Pidgin**（GPL-2.0+）的系統匣圖示習慣與原始音效資源，完整保留原始著作權聲明與授權條款：
 
 ```text
 Dino - XMPP messaging app using GTK/Vala

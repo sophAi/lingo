@@ -15,27 +15,7 @@ public class Dino.Ui.ViewModel.CompatDateSeparatorModel : DateSeparatorModel {
 
     private static string get_relative_time(DateTime time) {
         DateTime time_local = time.to_local();
-        DateTime now_local = new DateTime.now_local();
-        if (time_local.get_year() == now_local.get_year() &&
-                time_local.get_month() == now_local.get_month() &&
-                time_local.get_day_of_month() == now_local.get_day_of_month()) {
-            return _("Today");
-        }
-        DateTime now_local_minus = now_local.add_days(-1);
-        if (time_local.get_year() == now_local_minus.get_year() &&
-                time_local.get_month() == now_local_minus.get_month() &&
-                time_local.get_day_of_month() == now_local_minus.get_day_of_month()) {
-            return _("Yesterday");
-        }
-        if (time_local.get_year() != now_local.get_year()) {
-            return /* xgettext:no-c-format */ time_local.format("%x");
-        }
-        TimeSpan timespan = now_local.difference(time_local);
-        if (timespan < 7 * TimeSpan.DAY) {
-            return /* xgettext:no-c-format */ time_local.format(_("%a, %b %d"));
-        } else {
-            return /* xgettext:no-c-format */ time_local.format(_("%b %d"));
-        }
+        return /* xgettext:no-c-format */ time_local.format("%Y年%m月%d日");
     }
 
     private static void on_time_update_timeout(CompatDateSeparatorModel self) {

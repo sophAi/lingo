@@ -65,9 +65,11 @@ APT_PACKAGES=(
   libgdk-pixbuf-2.0-dev
   libgtk-4-dev
   libadwaita-1-dev
+  libdbusmenu-glib-dev
   libicu-dev
   libsoup-3.0-dev
   libcanberra-dev
+  pidgin-data
 
   # Database & Secret Storage
   libsqlite3-dev

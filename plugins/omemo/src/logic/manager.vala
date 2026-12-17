@@ -258,6 +258,23 @@ public class Manager : StreamInteractionModule, Object {
             stream_interactor.get_module(MessageProcessor.IDENTITY).send_xmpp_message(msg, (!)conv, true);
         }
 
+        if (device_list.size > 0 && !account.bare_jid.equals_bare(jid)) {
+            maybe_restore_auto_downgraded_omemo(account, jid.bare_jid);
+        }
+    }
+
+    private void maybe_restore_auto_downgraded_omemo(Account account, Jid bare_jid) {
+        Dino.Application? app = Application.get_default() as Dino.Application;
+        if (app == null || !app.settings.omemo_auto_fallback) return;
+        if (app.settings.get_default_encryption(account) != Encryption.OMEMO) return;
+
+        ConversationManager? cm = stream_interactor.get_module(ConversationManager.IDENTITY);
+        if (cm == null) return;
+        Conversation? conv = cm.get_conversation(bare_jid, account, Conversation.Type.CHAT);
+        if (conv != null && conv.encryption == Encryption.NONE && is_auto_downgraded(conv)) {
+            set_auto_downgraded(conv, false);
+            conv.encryption = Encryption.OMEMO;
+        }
     }
 
     private void on_bundle_fetched(Account account, Jid jid, int32 device_id, Bundle bundle) {
@@ -418,6 +435,55 @@ public class Manager : StreamInteractionModule, Object {
             return device_list.size > 0;
         }
         return true; // TODO wait for stream?
+    }
+
+    public bool has_known_omemo_history(Account account, Jid jid) {
+        return trust_manager.has_known_omemo_history(account, jid);
+    }
+
+    public async bool check_remote_omemo_support(Account account, Jid jid, out bool checked_online) {
+        Jid bare = jid.bare_jid;
+        if (trust_manager.is_known_address(account, bare)) {
+            checked_online = false;
+            return true;
+        }
+        if (stream_interactor.connection_manager.get_state(account) != ConnectionManager.ConnectionState.CONNECTED) {
+            checked_online = false;
+            return true;
+        }
+        XmppStream? stream = stream_interactor.get_stream(account);
+        if (stream == null) {
+            checked_online = false;
+            return true;
+        }
+        StreamModule? module = stream_interactor.module_manager.get_module(account, StreamModule.IDENTITY);
+        if (module == null) {
+            checked_online = false;
+            return true;
+        }
+        var device_list = yield module.request_user_devicelist(stream, bare);
+        checked_online = true;
+        return device_list.size > 0;
+    }
+
+    public void set_auto_downgraded(Conversation conversation, bool value) {
+        Dino.Application? app = Application.get_default() as Dino.Application;
+        if (app == null || app.db == null) return;
+        app.db.conversation_settings.upsert()
+            .value(app.db.conversation_settings.conversation_id, conversation.id, true)
+            .value(app.db.conversation_settings.key, "omemo_auto_downgraded", true)
+            .value(app.db.conversation_settings.value, value ? "true" : "false")
+            .perform();
+    }
+
+    public bool is_auto_downgraded(Conversation conversation) {
+        Dino.Application? app = Application.get_default() as Dino.Application;
+        if (app == null || app.db == null) return false;
+        RowOption row = app.db.conversation_settings.select({app.db.conversation_settings.value})
+            .with(app.db.conversation_settings.conversation_id, "=", conversation.id)
+            .with(app.db.conversation_settings.key, "=", "omemo_auto_downgraded")
+            .single().row();
+        return row.is_present() && row[app.db.conversation_settings.value] == "true";
     }
 
     public static void start(StreamInteractor stream_interactor, Database db, TrustManager trust_manager, HashMap<Account, OmemoEncryptor> encryptors) {

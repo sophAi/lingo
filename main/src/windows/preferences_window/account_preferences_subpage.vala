@@ -150,9 +150,14 @@ public class Dino.Ui.AccountPreferencesSubpage : Gtk.Box {
         filter.add_pattern("*");
         chooser.add_filter(filter);
 
-        chooser.response.connect(() => {
-            string uri = chooser.get_file().get_path();
-            model.set_avatar_uri(account, uri);
+        chooser.response.connect((response) => {
+            if (response == ResponseType.ACCEPT && chooser.get_file() != null) {
+                string? uri = chooser.get_file().get_path();
+                if (uri != null) {
+                    model.set_avatar_uri(account, uri);
+                }
+            }
+            chooser.destroy();
         });
 
         chooser.show();

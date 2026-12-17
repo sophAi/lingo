@@ -13,7 +13,12 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     private const string[] KEY_COMBINATION_SHOW_SETTINGS = {"<Ctrl>comma", null};
 
     public MainWindow window;
+    public BuddyListWindow buddy_list_window;
     public MainWindowController controller;
+    public TrayIconManager? tray_icon_manager = null;
+    private FriendRequestsDialog? friend_requests_dialog = null;
+    private CssProvider? font_css_provider = null;
+    private bool window_translucent = false;
 
     public Database db { get; set; }
     public Dino.Entities.Settings settings { get; set; }
@@ -23,16 +28,18 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     public SearchPathGenerator? search_path_generator { get; set; }
 
     internal static bool print_version = false;
+    internal static string? profile_option = null;
     private const OptionEntry[] options = {
         { "version", 0, 0, OptionArg.NONE, ref print_version, "Display version number", null },
+        { "profile", 0, 0, OptionArg.STRING, ref profile_option, "Run with an isolated profile directory and instance", "NAME" },
         { null }
     };
 
     public Application() throws Error {
-        Object(application_id: "im.dino.Dino", flags: ApplicationFlags.HANDLES_OPEN);
+        Object(application_id: Dino.get_application_id(), flags: ApplicationFlags.HANDLES_OPEN);
         init();
-        Environment.set_application_name("Dino");
-        Window.set_default_icon_name("im.dino.Dino");
+        Environment.set_application_name("Lingo");
+        Window.set_default_icon_name(get_app_icon_name());
 
         create_actions();
         add_main_option_entries(options);
@@ -70,6 +77,17 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 }
             });
             stream_interactor.get_module(FileManager.IDENTITY).add_metadata_provider(new Util.AudioVideoFileMetadataProvider());
+            stream_interactor.get_module(PresenceManager.IDENTITY).received_subscription_request.connect((jid, account) => {
+                if (window != null) {
+                    show_friend_requests_dialog();
+                }
+            });
+        });
+
+        shutdown.connect(() => {
+            if (tray_icon_manager != null) {
+                tray_icon_manager.disable();
+            }
         });
 
         activate.connect(() => {
@@ -77,10 +95,42 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 controller = new MainWindowController(this, stream_interactor, db);
                 config = new Config(db);
                 window = new MainWindow(this, stream_interactor, db, config);
+                window.hide_on_close = true;
                 controller.set_window(window);
-                if ((get_flags() & ApplicationFlags.IS_SERVICE) == ApplicationFlags.IS_SERVICE) window.hide_on_close = true;
+
+                buddy_list_window = new BuddyListWindow(this, stream_interactor, db);
+                buddy_list_window.buddy_activated.connect((conversation) => {
+                    controller.select_conversation(conversation);
+                    window.present();
+                });
+                buddy_list_window.close_request.connect(() => {
+                    if (settings.tray_icon && tray_icon_manager != null && tray_icon_manager.is_active) {
+                        buddy_list_window.set_visible(false);
+                        return true;
+                    }
+                    if ((get_flags() & ApplicationFlags.IS_SERVICE) != ApplicationFlags.IS_SERVICE) {
+                        quit();
+                    }
+                    return false;
+                });
+                tray_icon_manager = new TrayIconManager(this, stream_interactor);
+                font_css_provider = new CssProvider();
+                var display = Gdk.Display.get_default();
+                if (display != null) {
+                    StyleContext.add_provider_for_display(display, font_css_provider, STYLE_PROVIDER_PRIORITY_USER);
+                }
+                settings.notify["buddy-list-font-family"].connect(() => apply_font_css());
+                settings.notify["buddy-list-font-size"].connect(() => apply_font_css());
+                settings.notify["chatbox-font-family"].connect(() => apply_font_css());
+                settings.notify["chatbox-font-size"].connect(() => apply_font_css());
+                apply_font_css();
+                stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conversation, from, body) => {
+                    controller.select_conversation(conversation);
+                    window.present();
+                    window.trigger_attention_alert(conversation);
+                });
             }
-            window.present();
+            buddy_list_window.present();
         });
     }
 
@@ -101,12 +151,14 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     Conversation conversation = stream_interactor.get_module(ConversationManager.IDENTITY).create_conversation(parsed_jid, accounts[0], Conversation.Type.CHAT);
                     stream_interactor.get_module(ConversationManager.IDENTITY).start_conversation(conversation);
                     controller.select_conversation(conversation);
+                    window.present();
                 } else {
                     AddChatDialog dialog = new AddChatDialog(stream_interactor, stream_interactor.get_accounts());
                     dialog.set_filter(jid);
-                    dialog.set_transient_for(window);
+                    dialog.set_transient_for(this.get_active_window() ?? (Gtk.Window) buddy_list_window);
                     dialog.added.connect((conversation) => {
                         controller.select_conversation(conversation);
+                        window.present();
                     });
                     dialog.present();
                 }
@@ -131,6 +183,19 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         SimpleAction about_action = new SimpleAction("about", null);
         about_action.activate.connect(show_about_window);
         add_action(about_action);
+
+        SimpleAction friend_requests_action = new SimpleAction("friend_requests", null);
+        friend_requests_action.activate.connect(show_friend_requests_dialog);
+        add_action(friend_requests_action);
+
+        SimpleAction toggle_transparency_action = new SimpleAction("toggle_transparency", null);
+        toggle_transparency_action.activate.connect(() => {
+            window_translucent = !window_translucent;
+            double target_opacity = window_translucent ? 0.90 : 1.00;
+            if (buddy_list_window != null) buddy_list_window.opacity = target_opacity;
+            if (window != null) window.opacity = target_opacity;
+        });
+        add_action(toggle_transparency_action);
 
         SimpleAction quit_action = new SimpleAction("quit", null);
         quit_action.activate.connect(quit);
@@ -170,8 +235,11 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         SimpleAction contacts_action = new SimpleAction("add_chat", null);
         contacts_action.activate.connect(() => {
             AddChatDialog add_chat_dialog = new AddChatDialog(stream_interactor, stream_interactor.get_accounts());
-            add_chat_dialog.set_transient_for(window);
-            add_chat_dialog.added.connect((conversation) => controller.select_conversation(conversation));
+            add_chat_dialog.set_transient_for(this.get_active_window() ?? (Gtk.Window) buddy_list_window);
+            add_chat_dialog.added.connect((conversation) => {
+                controller.select_conversation(conversation);
+                window.present();
+            });
             add_chat_dialog.present();
         });
         add_action(contacts_action);
@@ -180,7 +248,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         SimpleAction conference_action = new SimpleAction("add_conference", null);
         conference_action.activate.connect(() => {
             AddConferenceDialog add_conference_dialog = new AddConferenceDialog(stream_interactor);
-            add_conference_dialog.set_transient_for(window);
+            add_conference_dialog.set_transient_for(this.get_active_window() ?? (Gtk.Window) buddy_list_window);
             add_conference_dialog.present();
         });
         add_action(conference_action);
@@ -250,14 +318,114 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         add_action(deny_call_action);
     }
 
+    private void show_friend_requests_dialog() {
+        if (friend_requests_dialog == null) {
+            friend_requests_dialog = new FriendRequestsDialog(stream_interactor);
+            Gtk.Window? parent_win = this.get_active_window() ?? (Gtk.Window) buddy_list_window;
+            if (parent_win != null) {
+                friend_requests_dialog.set_transient_for(parent_win);
+            }
+            friend_requests_dialog.close_request.connect(() => {
+                friend_requests_dialog = null;
+                return false;
+            });
+        }
+        friend_requests_dialog.present();
+    }
+
+    private static string escape_css_string(string s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private void apply_font_css() {
+        if (font_css_provider == null) return;
+        var css = new StringBuilder();
+
+        string buddy_family = settings.buddy_list_font_family.strip();
+        int buddy_size = settings.buddy_list_font_size;
+        if (buddy_family.length > 0 || buddy_size >= 8) {
+            css.append(".lingo-buddy-list list row label,\n");
+            css.append(".lingo-buddy-list expander > title > label,\n");
+            css.append(".lingo-buddy-list .lingo-status-box,\n");
+            css.append(".lingo-buddy-list .lingo-status-box entry,\n");
+            css.append(".lingo-buddy-list .lingo-status-box dropdown {\n");
+            if (buddy_family.length > 0) {
+                css.append_printf("    font-family: \"%s\";\n", escape_css_string(buddy_family));
+            }
+            if (buddy_size >= 8) {
+                css.append_printf("    font-size: %dpt;\n", buddy_size.clamp(8, 32));
+            }
+            css.append("}\n");
+        }
+
+        string chat_family = settings.chatbox_font_family.strip();
+        int chat_size = settings.chatbox_font_size;
+        if (chat_family.length > 0 || chat_size >= 8) {
+            css.append(".lingo-chat-window .message-box label,\n");
+            css.append(".lingo-chat-window .dino-chatinput textview,\n");
+            css.append(".lingo-chat-window .dino-chatinput textview text,\n");
+            css.append(".lingo-chat-window .lingo-chat-tab label,\n");
+            css.append(".lingo-chat-window .lingo-attention-banner label {\n");
+            if (chat_family.length > 0) {
+                css.append_printf("    font-family: \"%s\";\n", escape_css_string(chat_family));
+            }
+            if (chat_size >= 8) {
+                css.append_printf("    font-size: %dpt;\n", chat_size.clamp(8, 32));
+            }
+            css.append("}\n");
+        }
+
+        font_css_provider.load_from_string(css.str);
+    }
+
+    public static string get_app_icon_name() {
+        if (FileUtils.test("/usr/share/icons/hicolor/48x48/apps/pidgin.png", FileTest.EXISTS) ||
+                FileUtils.test("/usr/share/icons/hicolor/scalable/apps/pidgin.svg", FileTest.EXISTS)) {
+            return "pidgin";
+        }
+        return "im.dino.Dino";
+    }
+
+    public void toggle_buddy_list_window() {
+        if (buddy_list_window == null) return;
+        if (!buddy_list_window.visible || !buddy_list_window.is_active) {
+            buddy_list_window.present();
+        } else {
+            buddy_list_window.set_visible(false);
+        }
+    }
+
+    public void set_buddy_list_visible(bool visible) {
+        if (buddy_list_window == null) return;
+        if (visible) {
+            buddy_list_window.present();
+        } else {
+            buddy_list_window.set_visible(false);
+        }
+    }
+
+    public void show_accounts_preferences_window() {
+        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        dialog.model.populate(db, stream_interactor);
+        dialog.set_visible_page_name("accounts");
+        dialog.present();
+    }
+
+    public void show_general_preferences_window() {
+        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        dialog.model.populate(db, stream_interactor);
+        dialog.set_visible_page_name("general");
+        dialog.present();
+    }
+
     private void show_preferences_window() {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = window };
+        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
         dialog.model.populate(db, stream_interactor);
         dialog.present();
     }
 
     private void show_preferences_account_window(Account account) {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = window };
+        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
         dialog.model.populate(db, stream_interactor);
         dialog.accounts_page.account_chosen(account);
         dialog.present();
@@ -275,13 +443,13 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         }
 
         Adw.AboutWindow about_window = new Adw.AboutWindow();
-        about_window.application_icon = "im.dino.Dino";
-        about_window.application_name = "Dino";
-        about_window.issue_url = "https://github.com/dino/dino/issues";
+        about_window.application_icon = get_app_icon_name();
+        about_window.application_name = "Lingo";
+        about_window.issue_url = "https://github.com/sophAi/lingo/issues";
         about_window.destroy_with_parent = true;
-        about_window.transient_for = window;
+        about_window.transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window;
         about_window.modal = true;
-        about_window.title = _("About Dino");
+        about_window.title = "About Lingo";
         about_window.version = version;
         about_window.website = "https://dino.im/";
         about_window.copyright = "Copyright © 2016-2025 - Dino Team";

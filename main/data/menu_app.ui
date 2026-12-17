@@ -3,6 +3,14 @@
     <menu id="menu_app">
         <section>
             <item>
+                <attribute name="action">app.friend_requests</attribute>
+                <attribute name="label" translatable="yes">Friend Requests</attribute>
+            </item>
+            <item>
+                <attribute name="action">app.toggle_transparency</attribute>
+                <attribute name="label" translatable="yes">Toggle Transparency</attribute>
+            </item>
+            <item>
                 <attribute name="action">app.preferences</attribute>
                 <attribute name="label" translatable="yes">Preferences</attribute>
             </item>
@@ -13,6 +21,12 @@
             <item>
                 <attribute name="action">app.about</attribute>
                 <attribute name="label" translatable="yes">About Dino</attribute>
+            </item>
+        </section>
+        <section>
+            <item>
+                <attribute name="action">app.quit</attribute>
+                <attribute name="label">結束 (Quit)</attribute>
             </item>
         </section>
     </menu>

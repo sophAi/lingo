@@ -24,6 +24,7 @@ public class View : Box {
     [GtkChild] public unowned ChatTextView chat_text_view;
     [GtkChild] public unowned Button file_button;
     [GtkChild] public unowned MenuButton emoji_button;
+    [GtkChild] public unowned Button attention_button;
     [GtkChild] public unowned MenuButton encryption_button;
     [GtkChild] public unowned Separator file_separator;
     [GtkChild] public unowned Label chat_input_status;
@@ -63,6 +64,8 @@ public class View : Box {
         if (entry_cache.has_key(conversation)) {
             chat_text_view.text_view.buffer.text = entry_cache[conversation];
         }
+
+        attention_button.visible = (conversation.type_ != Conversation.Type.GROUPCHAT);
 
         do_focus();
     }

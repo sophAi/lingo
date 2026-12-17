@@ -27,10 +27,14 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private Gee.TreeSet<ContentMetaItem> content_items = new Gee.TreeSet<ContentMetaItem>(compare_content_meta_items);
     private Gee.TreeSet<Plugins.MetaConversationItem> meta_items = new TreeSet<Plugins.MetaConversationItem>(compare_meta_items);
     private Gee.HashMap<Plugins.MetaConversationItem, ConversationItemSkeleton> item_item_skeletons = new Gee.HashMap<Plugins.MetaConversationItem, ConversationItemSkeleton>();
+    private Gee.HashMap<FileMetaItem, ImageAlbumWidget> album_widgets = new Gee.HashMap<FileMetaItem, ImageAlbumWidget>();
+    private uint album_regroup_idle_id = 0;
     private Gee.HashMap<Plugins.MetaConversationItem, Widget> widgets = new Gee.HashMap<Plugins.MetaConversationItem, Widget>();
     private Gee.List<Widget> widget_order = new Gee.ArrayList<Widget>();
     private ContentProvider content_populator;
     private SubscriptionNotitication subscription_notification;
+    private MaintenanceManager? maintenance_mgr = null;
+    private ulong maintenance_cleaned_id = 0;
 
     private double? was_value;
     private double? was_upper;
@@ -90,6 +94,11 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         app.plugin_registry.register_conversation_addition_populator(new DateSeparatorPopulator(stream_interactor));
         app.plugin_registry.register_conversation_addition_populator(new UnreadIndicatorPopulator(stream_interactor));
 
+        maintenance_mgr = stream_interactor.get_module(MaintenanceManager.IDENTITY);
+        if (maintenance_mgr != null) {
+            maintenance_cleaned_id = maintenance_mgr.history_cleaned.connect(on_history_cleaned);
+        }
+
         // Rather than connecting to the leave event of the main_event_box directly,
         // we connect to the parent event box that also wraps the overlaying message_menu_box.
         // This eliminates the unwanted leave events emitted on the main_event_box when hovering
@@ -116,6 +125,23 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         });
 
         return this;
+    }
+
+    ~ConversationView() {
+        if (maintenance_mgr != null && maintenance_cleaned_id != 0) {
+            maintenance_mgr.disconnect(maintenance_cleaned_id);
+            maintenance_cleaned_id = 0;
+        }
+    }
+
+    private void on_history_cleaned(Conversation? cleaned_conv, CleanupStats stats) {
+        if (this.conversation == null) return;
+        if (cleaned_conv != null && !this.conversation.equals(cleaned_conv)) return;
+        Conversation active_conv = this.conversation;
+        clear();
+        initialize_for_conversation_(active_conv);
+        display_latest();
+        at_current_content = true;
     }
 
     public void activate_last_message_correction() {
@@ -406,9 +432,13 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         }
 
         inserted_item(item);
+        schedule_album_regroup();
     }
 
     private void remove_item(Plugins.MetaConversationItem item) {
+        if (item is FileMetaItem && album_widgets.has_key((FileMetaItem) item)) {
+            album_widgets.unset((FileMetaItem) item);
+        }
         ConversationItemSkeleton? skeleton = item_item_skeletons[item];
         if (skeleton != null) {
             main.remove(skeleton.get_widget());
@@ -424,6 +454,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         }
 
         removed_item(item);
+        schedule_album_regroup();
     }
 
     public void on_add_meta_notification(Plugins.MetaConversationNotification notification) {
@@ -583,7 +614,110 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         return a.secondary_sort_indicator - b.secondary_sort_indicator;
     }
 
+    private void schedule_album_regroup() {
+        if (album_regroup_idle_id != 0) return;
+        album_regroup_idle_id = Idle.add(() => {
+            album_regroup_idle_id = 0;
+            regroup_image_albums();
+            return false;
+        });
+    }
+
+    private static bool is_album_image_item(Plugins.MetaConversationItem item) {
+        FileMetaItem? fm = item as FileMetaItem;
+        return fm != null && fm.is_image_transfer();
+    }
+
+    private static bool can_group_album(FileMetaItem prev, FileMetaItem curr) {
+        if (!prev.is_image_transfer() || !curr.is_image_transfer()) return false;
+        if (prev.jid == null || curr.jid == null || !prev.jid.equals(curr.jid)) return false;
+        if (prev.file_transfer.direction != curr.file_transfer.direction) return false;
+        if (prev.encryption != curr.encryption) return false;
+        if (prev.time == null || curr.time == null) return false;
+        TimeSpan diff = curr.time.difference(prev.time).abs();
+        return diff <= 60 * TimeSpan.SECOND;
+    }
+
+    private void regroup_image_albums() {
+        if (conversation == null) return;
+
+        var items_list = new ArrayList<Plugins.MetaConversationItem>();
+        foreach (var item in meta_items) {
+            items_list.add(item);
+        }
+
+        int i = 0;
+        while (i < items_list.size) {
+            Plugins.MetaConversationItem cur = items_list[i];
+            if (!is_album_image_item(cur)) {
+                i++;
+                continue;
+            }
+
+            var run = new ArrayList<FileMetaItem>();
+            run.add((FileMetaItem) cur);
+            int j = i + 1;
+            while (j < items_list.size && is_album_image_item(items_list[j])) {
+                FileMetaItem next_fm = (FileMetaItem) items_list[j];
+                if (!can_group_album(run[run.size - 1], next_fm)) break;
+                run.add(next_fm);
+                j++;
+            }
+
+            if (run.size >= 2) {
+                FileMetaItem leader = run[0];
+                var transfers = new ArrayList<FileTransfer>();
+                foreach (var fm in run) {
+                    transfers.add(fm.file_transfer);
+                }
+
+                if (item_item_skeletons.has_key(leader)) {
+                    ConversationItemSkeleton leader_skel = item_item_skeletons[leader];
+                    leader_skel.get_widget().visible = true;
+                    ImageAlbumWidget album;
+                    if (album_widgets.has_key(leader)) {
+                        album = album_widgets[leader];
+                        album.update_transfers(transfers);
+                    } else {
+                        album = new ImageAlbumWidget(transfers, stream_interactor);
+                        album_widgets[leader] = album;
+                    }
+                    leader_skel.set_album_override_widget(album);
+                }
+
+                for (int k = 1; k < run.size; k++) {
+                    FileMetaItem member = run[k];
+                    if (album_widgets.has_key(member)) {
+                        album_widgets.unset(member);
+                    }
+                    if (item_item_skeletons.has_key(member)) {
+                        ConversationItemSkeleton member_skel = item_item_skeletons[member];
+                        member_skel.set_album_override_widget(null);
+                        member_skel.get_widget().visible = false;
+                    }
+                }
+            } else {
+                FileMetaItem single = run[0];
+                if (album_widgets.has_key(single)) {
+                    album_widgets.unset(single);
+                }
+                if (item_item_skeletons.has_key(single)) {
+                    ConversationItemSkeleton single_skel = item_item_skeletons[single];
+                    single_skel.set_album_override_widget(null);
+                    single_skel.get_widget().visible = true;
+                }
+            }
+
+            i = j;
+        }
+    }
+
     private void clear() {
+        if (album_regroup_idle_id != 0) {
+            Source.remove(album_regroup_idle_id);
+            album_regroup_idle_id = 0;
+        }
+        album_widgets.clear();
         was_upper = null;
         was_page_size = null;
         foreach (var item in content_items) {

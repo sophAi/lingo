@@ -11,13 +11,18 @@ public class FileMetaItem : ConversationSummary.ContentMetaItem {
 
     private StreamInteractor stream_interactor;
     private FileItem file_item;
-    private FileTransfer file_transfer;
+    public FileTransfer file_transfer;
 
     public FileMetaItem(ContentItem content_item, StreamInteractor stream_interactor) {
         base(content_item);
         this.stream_interactor = stream_interactor;
         this.file_item = content_item as FileItem;
         this.file_transfer = file_item.file_transfer;
+    }
+
+    public bool is_image_transfer() {
+        return FileImageWidget.can_display(file_transfer) ||
+                (file_transfer.mime_type != null && file_transfer.mime_type.has_prefix("image/"));
     }
 
     public override Object? get_widget(Plugins.ConversationItemWidgetInterface outer, Plugins.WidgetType type) {
@@ -55,12 +60,14 @@ public class FileWidget : SizeRequestBin {
     private Widget? content = null;
 
     public signal void open_file();
+    public signal void zoom_file();
     public signal void save_file_as();
     public signal void start_download();
     public signal void cancel_download();
 
     class construct {
         install_action("file.open", null, (widget, action_name) => { ((FileWidget) widget).open_file(); });
+        install_action("file.zoom", null, (widget, action_name) => { ((FileWidget) widget).zoom_file(); });
         install_action("file.save_as", null, (widget, action_name) => { ((FileWidget) widget).save_file_as(); });
         install_action("file.download", null, (widget, action_name) => { ((FileWidget) widget).start_download(); });
         install_action("file.cancel", null, (widget, action_name) => { ((FileWidget) widget).cancel_download(); });
@@ -150,9 +157,17 @@ public class FileWidgetController : Object {
         this.stream_interactor = stream_interactor;
 
         widget.open_file.connect(open_file);
+        widget.zoom_file.connect(zoom_file);
         widget.save_file_as.connect(save_file);
         widget.start_download.connect(start_download);
         widget.cancel_download.connect(cancel_download);
+    }
+
+    private void zoom_file() {
+        var list = new ArrayList<FileTransfer>();
+        list.add(file_transfer);
+        var lightbox = new ImageLightboxWindow(list, 0, widget.get_root() as Gtk.Window);
+        lightbox.present();
     }
 
     private void open_file() {
@@ -168,12 +183,15 @@ public class FileWidgetController : Object {
         save_dialog.set_modal(true);
         save_dialog.set_current_name(file_transfer.file_name);
 
-        save_dialog.response.connect(() => {
-            try{
-                GLib.File.new_for_uri(file_transfer.get_file().get_uri()).copy(save_dialog.get_file(), GLib.FileCopyFlags.OVERWRITE, null);
-            } catch (Error err) {
-                warning("Failed copy file %s - %s", file_transfer.get_file().get_uri(), err.message);
+        save_dialog.response.connect((response) => {
+            if (response == ResponseType.ACCEPT && save_dialog.get_file() != null) {
+                try {
+                    GLib.File.new_for_uri(file_transfer.get_file().get_uri()).copy(save_dialog.get_file(), GLib.FileCopyFlags.OVERWRITE, null);
+                } catch (Error err) {
+                    warning("Failed copy file %s - %s", file_transfer.get_file().get_uri(), err.message);
+                }
             }
+            save_dialog.destroy();
         });
 
         save_dialog.show();

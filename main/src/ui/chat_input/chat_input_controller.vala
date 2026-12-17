@@ -27,6 +27,7 @@ public class ChatInputController : Object {
     private ChatTextViewController chat_text_view_controller;
 
     private ContentItem? quoted_content_item = null;
+    private uint attention_status_timeout_id = 0;
 
     public ChatInputController(ChatInput.View chat_input, StreamInteractor stream_interactor) {
         this.chat_input = chat_input;
@@ -50,6 +51,7 @@ public class ChatInputController : Object {
         chat_input.encryption_widget.encryption_changed.connect(on_encryption_changed);
 
         chat_input.file_button.clicked.connect(() => file_picker_selected());
+        chat_input.attention_button.clicked.connect(() => trigger_attention(null));
 
         stream_interactor.get_module(MucManager.IDENTITY).received_occupant_role.connect(update_moderated_input_status);
         stream_interactor.get_module(MucManager.IDENTITY).room_info_updated.connect(update_moderated_input_status);
@@ -109,7 +111,12 @@ public class ChatInputController : Object {
 
         Application app = GLib.Application.get_default() as Application;
         var encryption_entry = app.plugin_registry.encryption_list_entries[encryption];
-        encryption_entry.encryption_activated(conversation, set_input_field_status);
+        Conversation? target_conv = this.conversation;
+        encryption_entry.encryption_activated(conversation, (status) => {
+            if (this.conversation != null && target_conv != null && this.conversation.equals(target_conv)) {
+                set_input_field_status(status);
+            }
+        });
     }
 
     private void set_input_field_status(Plugins.InputFieldStatus? status) {
@@ -181,6 +188,10 @@ public class ChatInputController : Object {
                 case "/topic":
                     stream_interactor.get_module(MucManager.IDENTITY).change_subject(conversation.account, conversation.counterpart, token[1]);
                     return;
+                case "/buzz":
+                case "/attention":
+                    trigger_attention(token.length > 1 ? token[1] : null);
+                    return;
                 default:
                     if (token[0].has_prefix("//")) {
                         text = text.substring(1);
@@ -198,6 +209,38 @@ public class ChatInputController : Object {
         }
 
         Dino.send_message(conversation, text, quoted_content_item_bak != null ? quoted_content_item_bak.id : 0, null, markups);
+    }
+
+    private void trigger_attention(string? body) {
+        if (conversation == null || conversation.type_ == Conversation.Type.GROUPCHAT) return;
+
+        bool sent = stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).send_attention(conversation, body);
+        string msg;
+        if (sent) {
+            string name = Util.get_conversation_display_name(stream_interactor, conversation);
+            msg = @"已向 $name 送出「注意！」提示";
+        } else if (stream_interactor.get_stream(conversation.account) == null) {
+            msg = "尚未連線，無法送出「注意！」";
+        } else {
+            msg = "請稍候幾秒再送出「注意！」";
+        }
+
+        status_description_label.use_markup = false;
+        status_description_label.label = msg;
+        chat_input.highlight_state_description();
+
+        if (attention_status_timeout_id != 0) {
+            Source.remove(attention_status_timeout_id);
+        }
+        attention_status_timeout_id = Timeout.add_seconds(4, () => {
+            if (status_description_label.label == msg) {
+                status_description_label.label = "";
+            }
+            attention_status_timeout_id = 0;
+            return false;
+        });
+
+        chat_input.do_focus();
     }
 
     private void on_text_input_changed() {

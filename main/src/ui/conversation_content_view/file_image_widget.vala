@@ -17,6 +17,8 @@ public class FileImageWidget : Widget {
 
     private Stack stack = new Stack() { transition_duration=600, transition_type=StackTransitionType.CROSSFADE, hhomogeneous = false, vhomogeneous = false, interpolate_size = true };
     private Overlay overlay = new Overlay();
+    private int max_width;
+    private int max_height;
 
     private bool show_image_overlay_toolbar = false;
     private Gtk.Box image_overlay_toolbar = new Gtk.Box(Orientation.VERTICAL, 0) { halign=Align.END, valign=Align.START, margin_top=10, margin_start=10, margin_end=10, margin_bottom=10, vexpand=false, visible=false };
@@ -30,7 +32,9 @@ public class FileImageWidget : Widget {
         layout_manager = new BinLayout();
     }
 
-    public FileImageWidget(int MAX_WIDTH=600, int MAX_HEIGHT=300) {
+    public FileImageWidget(int max_width=240, int max_height=180) {
+        this.max_width = max_width;
+        this.max_height = max_height;
         this.halign = Align.START;
 
         this.add_css_class("file-image-widget");
@@ -39,6 +43,7 @@ public class FileImageWidget : Widget {
         MenuButton button = new MenuButton();
         button.icon_name = "view-more";
         Menu menu_model = new Menu();
+        menu_model.append("放大檢視", "file.zoom");
         menu_model.append(_("Open"), "file.open");
         menu_model.append(_("Save as…"), "file.save_as");
         Gtk.PopoverMenu popover_menu = new Gtk.PopoverMenu.from_model(menu_model);
@@ -152,7 +157,7 @@ public class FileImageWidget : Widget {
     }
 
     public async void load_from_file(File file, string file_name) throws GLib.Error {
-        FixedRatioPicture image = new FixedRatioPicture() { min_width=100, min_height=100, max_width=600, max_height=300 };
+        FixedRatioPicture image = new FixedRatioPicture() { min_width=64, min_height=64, max_width=this.max_width, max_height=this.max_height };
 
         // Work-around because Gtk.Picture does not apply the orientation itself
         Gdk.Pixbuf? pixbuf = new Pixbuf.from_file(file.get_path());
@@ -190,7 +195,7 @@ public class FileImageWidget : Widget {
             throw new Error(-1, 0, "Error scaling preview image");
         }
 
-        FixedRatioPicture image = new FixedRatioPicture() { min_width=100, min_height=100, max_width=600, max_height=300 };
+        FixedRatioPicture image = new FixedRatioPicture() { min_width=64, min_height=64, max_width=this.max_width, max_height=this.max_height };
         image.paintable = Texture.for_pixbuf(pixbuf);
         stack.add_child(image);
         stack.set_visible_child(image);
@@ -205,12 +210,12 @@ public class FileImageWidget : Widget {
                 if (n_press == 1) {
                     image_overlay_toolbar.visible = !image_overlay_toolbar.visible;
                 } else if (n_press == 2) {
-                    this.activate_action("file.open", null);
+                    this.activate_action("file.zoom", null);
                     image_overlay_toolbar.visible = false;
                 }
                 break;
             default:
-                this.activate_action("file.open", null);
+                this.activate_action("file.zoom", null);
                 image_overlay_toolbar.visible = false;
                 break;
         }

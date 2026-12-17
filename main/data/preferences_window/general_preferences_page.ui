@@ -64,5 +64,407 @@
         </child>
       </object>
     </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title">系統匣與音效 (MATE Panel)</property>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">顯示系統匣常駐圖示 (MATE Panel)</property>
+            <property name="subtitle">關閉好友清單時常駐於系統匣</property>
+            <property name="activatable-widget">tray_icon_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="tray_icon_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">有新訊息時閃動系統匣圖示</property>
+            <property name="subtitle">有未讀訊息時閃爍 Pidgin 通知圖示</property>
+            <property name="activatable-widget">tray_blink_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="tray_blink_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">靜音</property>
+            <property name="subtitle">停用所有訊息、好友上線與注意提醒音效</property>
+            <property name="activatable-widget">mute_sounds_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="mute_sounds_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">新訊息音效通知</property>
+            <property name="subtitle">收到新訊息或檔案時播放原始 Pidgin receive.wav</property>
+            <property name="activatable-widget">sound_new_message_switch</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="sound_new_message_preview_button">
+                    <property name="icon-name">audio-volume-high-symbolic</property>
+                    <property name="tooltip-text">試聽新訊息音效</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="sound_new_message_switch">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">視窗聚焦時仍播放訊息音效</property>
+            <property name="subtitle">即使目前正在該對話分頁中仍播放新訊息音效</property>
+            <property name="activatable-widget">sound_when_focused_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="sound_when_focused_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">好友上線音效通知</property>
+            <property name="subtitle">好友從離線轉為上線時播放原始 Pidgin login.wav（忽略登入初期風暴）</property>
+            <property name="activatable-widget">sound_buddy_online_switch</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="sound_buddy_online_preview_button">
+                    <property name="icon-name">audio-volume-high-symbolic</property>
+                    <property name="tooltip-text">試聽好友上線音效</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="sound_buddy_online_switch">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">「注意！」提醒音效</property>
+            <property name="subtitle">收到對方「注意！」請求時播放原始 Pidgin alert.wav</property>
+            <property name="activatable-widget">sound_attention_switch</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="sound_attention_preview_button">
+                    <property name="icon-name">audio-volume-high-symbolic</property>
+                    <property name="tooltip-text">試聽注意提醒音效</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="sound_attention_switch">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title">介面字型與大小</property>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">好友清單字型</property>
+            <property name="subtitle">選擇 Buddy List 使用的字型（重設以套用系統預設）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkFontDialogButton" id="buddy_font_button">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="buddy_font_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復系統預設字型與大小</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">好友清單字體大小 (pt)</property>
+            <property name="subtitle">0 表示使用系統預設大小（範圍 8–32 pt）</property>
+            <property name="activatable-widget">buddy_font_size_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="buddy_font_size_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話框字型</property>
+            <property name="subtitle">套用於對話訊息、輸入框與分頁標題</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkFontDialogButton" id="chatbox_font_button">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chatbox_font_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復系統預設字型與大小</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話框字體大小 (pt)</property>
+            <property name="subtitle">0 表示使用系統預設大小（範圍 8–32 pt）</property>
+            <property name="activatable-widget">chatbox_font_size_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="chatbox_font_size_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title">備份與對話清理</property>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">定期自動打包備份</property>
+            <property name="subtitle">定期將加密資料庫、XHTML 紀錄與附件封存為 .tar.gz</property>
+            <property name="activatable-widget">backup_enabled_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="backup_enabled_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">備份間隔 (天)</property>
+            <property name="subtitle">每隔幾天自動建立一次完整備份（1–365 天）</property>
+            <property name="activatable-widget">backup_interval_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="backup_interval_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">保留備份份數</property>
+            <property name="subtitle">超過份數時自動刪除最舊的備份壓縮檔（1–100 份）</property>
+            <property name="activatable-widget">backup_retention_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="backup_retention_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">備份包含附件與圖片</property>
+            <property name="subtitle">關閉時僅備份加密資料庫與 XHTML 文字紀錄</property>
+            <property name="activatable-widget">backup_include_files_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="backup_include_files_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="backup_dir_row">
+            <property name="title">備份儲存資料夾</property>
+            <property name="subtitle">預設資料夾</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="backup_dir_choose_button">
+                    <property name="label">選擇資料夾…</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="backup_dir_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復預設備份資料夾</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="backup_now_row">
+            <property name="title">手動建立備份</property>
+            <property name="subtitle">上次備份：尚未建立</property>
+            <child type="suffix">
+              <object class="GtkButton" id="backup_now_button">
+                <property name="label">立即打包備份</property>
+                <property name="valign">center</property>
+                <style>
+                  <class name="suggested-action"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">自動清理過期對話</property>
+            <property name="subtitle">每天自動檢查並刪除超過保留天數的舊訊息</property>
+            <property name="activatable-widget">cleanup_auto_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="cleanup_auto_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話保留天數</property>
+            <property name="subtitle">早於此天數的對話紀錄將被清除（1–3650 天）</property>
+            <property name="activatable-widget">cleanup_retention_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="cleanup_retention_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">同時刪除過期附件與圖片</property>
+            <property name="subtitle">僅刪除不再被任何對話引用的檔案</property>
+            <property name="activatable-widget">cleanup_delete_files_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="cleanup_delete_files_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">同時刪除對應 XHTML 文字紀錄</property>
+            <property name="subtitle">刪除 logs 資料夾中早於保留天數的每日 .xhtml 檔案</property>
+            <property name="activatable-widget">cleanup_delete_logs_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="cleanup_delete_logs_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">清理前自動先備份</property>
+            <property name="subtitle">若備份失敗將中止清理，以保障資料安全</property>
+            <property name="activatable-widget">cleanup_backup_before_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="cleanup_backup_before_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="cleanup_now_row">
+            <property name="title">清理過期歷史紀錄</property>
+            <property name="subtitle">上次清理：尚未執行</property>
+            <child type="suffix">
+              <object class="GtkButton" id="cleanup_now_button">
+                <property name="label">立即清理過期對話…</property>
+                <property name="valign">center</property>
+                <style>
+                  <class name="destructive-action"/>
+                </style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
   </template>
 </interface>

@@ -128,6 +128,7 @@ public class MainWindowController : Object {
         stream_interactor.get_module(ChatInteraction.IDENTITY).on_conversation_selected(conversation);
         conversation.active = true; // only for conversation_selected
         window.conversation_selector.on_conversation_selected(conversation); // In case selection was not via ConversationSelector
+        window.set_active_tab(conversation);
 
         if (do_reset_search) {
             reset_search_entry();
@@ -144,6 +145,8 @@ public class MainWindowController : Object {
         this.conversation = null;
 
         conversation_view_controller.unset_conversation();
+        window.set_active_tab(null);
+        window.hide();
 
         foreach(Plugins.ConversationTitlebarEntry e in this.app.plugin_registry.conversation_titlebar_entries) {
             e.unset_conversation();

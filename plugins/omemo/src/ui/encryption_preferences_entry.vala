@@ -40,6 +40,8 @@ public class OmemoPreferencesWidget : Adw.PreferencesGroup {
     [GtkChild] private Switch automatically_accept_new_switch;
     [GtkChild] private unowned Adw.ActionRow encrypt_by_default_row;
     [GtkChild] private Switch encrypt_by_default_switch;
+    [GtkChild] private unowned Adw.ActionRow auto_fallback_row;
+    [GtkChild] private Switch auto_fallback_switch;
     [GtkChild] private unowned Label new_keys_label;
 
     [GtkChild] private unowned Adw.PreferencesGroup keys_preferences_group;
@@ -53,6 +55,8 @@ public class OmemoPreferencesWidget : Adw.PreferencesGroup {
         // If we set the strings in the .ui file, they don't get translated
         encrypt_by_default_row.title = _("OMEMO by default");
         encrypt_by_default_row.subtitle = _("Enable OMEMO encryption for new conversations");
+        auto_fallback_row.title = "對方未啟用 OMEMO 時自動切換為未加密";
+        auto_fallback_row.subtitle = "安全自動模式：僅對從未啟用 OMEMO 的聯絡人自動降級，若對方日後啟用將自動切回 OMEMO";
         automatically_accept_new_row.title = _("Encrypt to new devices");
         automatically_accept_new_row.subtitle = _("Automatically encrypt to new devices from this contact.");
         new_keys_label.label = _("New keys");
@@ -77,6 +81,10 @@ public class OmemoPreferencesWidget : Adw.PreferencesGroup {
         encrypt_by_default_row.visible = account.bare_jid.equals_bare(jid);
         encrypt_by_default_switch.set_active(plugin.app.settings.get_default_encryption(account) != Encryption.NONE);
         encrypt_by_default_switch.state_set.connect(on_omemo_by_default_toggled);
+
+        auto_fallback_row.visible = account.bare_jid.equals_bare(jid);
+        auto_fallback_switch.set_active(plugin.app.settings.omemo_auto_fallback);
+        auto_fallback_switch.state_set.connect(on_auto_fallback_toggled);
 
         Dino.Application? app = Application.get_default() as Dino.Application;
         if (app != null) {
@@ -255,6 +263,11 @@ public class OmemoPreferencesWidget : Adw.PreferencesGroup {
     private bool on_omemo_by_default_toggled(bool active) {
         var encryption_value = active ? Encryption.OMEMO : Encryption.NONE;
         plugin.app.settings.set_default_encryption(account, encryption_value);
+        return false;
+    }
+
+    private bool on_auto_fallback_toggled(bool active) {
+        plugin.app.settings.omemo_auto_fallback = active;
         return false;
     }
 

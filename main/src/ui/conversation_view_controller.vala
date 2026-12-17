@@ -22,6 +22,7 @@ public class ConversationViewController : Object {
     private ChatInputController chat_input_controller;
     private StreamInteractor stream_interactor;
     private Conversation? conversation;
+    private uint attention_nudge_timeout_id = 0;
 
     private const string[] KEY_COMBINATION_CLOSE_CONVERSATION = {"<Ctrl>W", null};
 
@@ -38,7 +39,8 @@ public class ConversationViewController : Object {
 
         view.conversation_frame.init(stream_interactor);
 
-        // drag 'n drop file upload
+        // drag 'n drop file upload (single or multiple files)
+        drop_event_controller.set_gtypes({ typeof(Gdk.FileList), typeof(File) });
         drop_event_controller.on_drop.connect(this.on_drag_data_received);
 
         // forward key presses
@@ -65,6 +67,25 @@ public class ConversationViewController : Object {
             view.conversation_frame.initialize_for_conversation(conversation);
         });
 
+        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conv, from, body) => {
+            if (conversation != null && conversation.equals(conv)) {
+                string time_str = new DateTime.now_local().format("(%H時%M分%S秒)");
+                string name = Util.get_conversation_display_name(stream_interactor, conv);
+                string extra = (body != null && body.strip().length > 0) ? @" ($(body.strip()))" : "";
+                show_attention_banner(@"$time_str $name 正在要求你注意！$extra", true);
+                trigger_attention_nudge();
+            }
+        });
+        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).sent_attention.connect((conv) => {
+            if (conversation != null && conversation.equals(conv)) {
+                string time_str = new DateTime.now_local().format("(%H時%M分%S秒)");
+                string name = Util.get_conversation_display_name(stream_interactor, conv);
+                show_attention_banner(@"$time_str 你正在要求 $name 注意！", false);
+            }
+        });
+
+        titlebar.avatar_clicked.connect(show_header_avatar_menu);
+
         // Update conversation display name & topic
         this.bind_property("conversation-display-name", titlebar, "title");
         this.bind_property("conversation-topic", titlebar, "subtitle");
@@ -86,6 +107,16 @@ public class ConversationViewController : Object {
         stream_interactor.get_module(RosterManager.IDENTITY).updated_roster_item.connect((account, jid, roster_item) => {
             if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals(jid)) {
                 update_conversation_display_name();
+            }
+        });
+        stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect((jid, account) => {
+            if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
+                update_conversation_presence();
+            }
+        });
+        stream_interactor.get_module(PresenceManager.IDENTITY).received_offline_presence.connect((jid, account) => {
+            if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
+                update_conversation_presence();
             }
         });
 
@@ -146,6 +177,8 @@ public class ConversationViewController : Object {
 
         update_conversation_display_name();
         update_conversation_topic();
+        update_conversation_presence();
+        titlebar.set_avatar_model(new ViewModel.CompatAvatarPictureModel(stream_interactor).set_conversation(conversation));
 
         foreach(Plugins.ConversationTitlebarEntry e in this.app.plugin_registry.conversation_titlebar_entries) {
             e.set_conversation(conversation);
@@ -161,6 +194,72 @@ public class ConversationViewController : Object {
     public void unset_conversation() {
         conversation_display_name = null;
         conversation_topic = null;
+        titlebar.set_presence_icon(null);
+        titlebar.set_avatar_model(null);
+    }
+
+    private void show_header_avatar_menu() {
+        if (conversation == null || conversation.type_ != Conversation.Type.CHAT) return;
+
+        AvatarManager am = stream_interactor.get_module(AvatarManager.IDENTITY);
+        Account account = conversation.account;
+        Xmpp.Jid bare_jid = conversation.counterpart.bare_jid;
+        Gtk.Window? parent_win = view.get_root() as Gtk.Window;
+
+        var pop = new Popover();
+        pop.set_parent(titlebar.get_avatar_anchor());
+        pop.closed.connect(() => {
+            if (pop.get_parent() != null) pop.unparent();
+        });
+
+        var box = new Box(Orientation.VERTICAL, 2);
+        box.margin_top = 4;
+        box.margin_bottom = 4;
+        box.margin_start = 4;
+        box.margin_end = 4;
+
+        var change_btn = new Button.with_label("更改好友頭像…") { has_frame = false };
+        change_btn.clicked.connect(() => {
+            pop.popdown();
+            BuddyListWindow.prompt_select_image("選擇好友頭像", parent_win, (path) => {
+                am.set_custom_avatar(account, bare_jid, path);
+            });
+        });
+        box.append(change_btn);
+
+        var restore_btn = new Button.with_label("恢復預設頭像") { has_frame = false };
+        restore_btn.sensitive = am.has_custom_avatar(account, bare_jid);
+        restore_btn.clicked.connect(() => {
+            pop.popdown();
+            am.remove_custom_avatar(account, bare_jid);
+        });
+        box.append(restore_btn);
+
+        var save_btn = new Button.with_label("儲存好友頭像…") { has_frame = false };
+        save_btn.sensitive = (am.get_avatar_file(account, bare_jid) != null);
+        save_btn.clicked.connect(() => {
+            pop.popdown();
+            BuddyListWindow.prompt_save_avatar("儲存好友頭像", bare_jid.localpart + ".png", parent_win, (dest) => {
+                am.save_avatar_to_file(account, bare_jid, dest);
+            });
+        });
+        box.append(save_btn);
+
+        pop.set_child(box);
+        pop.popup();
+    }
+
+    private void update_conversation_presence() {
+        if (conversation == null) {
+            titlebar.set_presence_icon(null);
+            return;
+        }
+        if (conversation.type_ == Conversation.Type.GROUPCHAT) {
+            titlebar.set_presence_icon("dino-status-chat");
+            return;
+        }
+        string? show = stream_interactor.get_module(PresenceManager.IDENTITY).get_last_show(conversation.counterpart.bare_jid, conversation.account);
+        titlebar.set_presence_icon(BuddyListWindow.icon_for_show(show));
     }
 
     private async void update_file_upload_status() {
@@ -214,8 +313,23 @@ public class ConversationViewController : Object {
     }
 
     private bool on_drag_data_received(DropTarget target, Value val, double x, double y) {
-        if (val.type() == typeof(File)) {
-            open_send_file_overlay((File)val);
+        if (overlay_dialog != null) {
+            return false;
+        }
+        var dropped_files = new ArrayList<File>();
+        if (val.type() == typeof(Gdk.FileList)) {
+            GLib.SList<weak File> list = ((Gdk.FileList) val).get_files();
+            foreach (weak File f in list) {
+                dropped_files.add(f);
+            }
+        } else if (val.type() == typeof(File)) {
+            dropped_files.add((File) val);
+        }
+        if (dropped_files.size > 0) {
+            Idle.add(() => {
+                open_send_files_overlay(dropped_files);
+                return Source.REMOVE;
+            });
             return true;
         }
         return false;
@@ -223,33 +337,67 @@ public class ConversationViewController : Object {
 
     private void open_file_picker() {
         FileChooserNative chooser = new FileChooserNative(_("Select file"), view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
+        chooser.select_multiple = true;
         chooser.response.connect((response) => {
             if (response == ResponseType.ACCEPT) {
-                open_send_file_overlay(File.new_for_path(chooser.get_file().get_path()));
+                var picked = new ArrayList<File>();
+                GLib.ListModel model = chooser.get_files();
+                uint n = model.get_n_items();
+                for (uint i = 0; i < n; i++) {
+                    File? f = model.get_item(i) as File;
+                    if (f != null) picked.add(f);
+                }
+                if (picked.size > 0) {
+                    open_send_files_overlay(picked);
+                }
             }
+            chooser.destroy();
         });
         chooser.show();
     }
 
     private void open_send_file_overlay(File file) {
-        FileInfo file_info;
-        try {
-            file_info = file.query_info("*", FileQueryInfoFlags.NONE);
-        } catch (Error e) { return; }
+        var list = new ArrayList<File>();
+        list.add(file);
+        open_send_files_overlay(list);
+    }
 
-        FileSendOverlay overlay = new FileSendOverlay(file, file_info);
-        overlay.send_file.connect(() => send_file(file));
+    private void open_send_files_overlay(Gee.List<File> raw_files) {
+        if (overlay_dialog != null) return;
+
+        var files = new ArrayList<File>();
+        var file_infos = new ArrayList<FileInfo>();
+        int64 max_size = 0;
+
+        foreach (File file in raw_files) {
+            try {
+                FileInfo info = file.query_info("*", FileQueryInfoFlags.NONE);
+                if (info.get_file_type() == FileType.DIRECTORY) {
+                    warning("Ignoring directory drop: %s", file.get_path() ?? "");
+                    continue;
+                }
+                files.add(file);
+                file_infos.add(info);
+                if (info.get_size() > max_size) {
+                    max_size = info.get_size();
+                }
+            } catch (Error e) { }
+        }
+        if (files.size == 0) return;
+
+        FileSendOverlay overlay = new FileSendOverlay.for_files(files, file_infos);
+        overlay.send_file.connect(() => send_files.begin(files));
 
         stream_interactor.get_module(FileManager.IDENTITY).get_file_size_limits.begin(conversation, (_, res) => {
             HashMap<int, long> limits = stream_interactor.get_module(FileManager.IDENTITY).get_file_size_limits.end(res);
             bool something_works = false;
             foreach (var limit in limits.values) {
-                if (limit >= file_info.get_size()) {
+                if (limit >= max_size) {
                     something_works = true;
                 }
             }
             if (!something_works && limits.has_key(0)) {
-                if (!something_works && file_info.get_size() > limits[0] && overlay != null) {
+                if (max_size > limits[0] && overlay != null) {
                     overlay.set_file_too_large();
                 }
             }
@@ -269,8 +417,71 @@ public class ConversationViewController : Object {
         update_file_upload_status.begin();
     }
 
-    private void send_file(File file) {
-        stream_interactor.get_module(FileManager.IDENTITY).send_file.begin(file, conversation);
+    private async void send_files(Gee.List<File> files) {
+        FileManager fm = stream_interactor.get_module(FileManager.IDENTITY);
+        foreach (File file in files) {
+            yield fm.send_file(file, conversation);
+        }
+    }
+
+    private void show_attention_banner(string text, bool incoming) {
+        var box = new Box(Orientation.HORIZONTAL, 6);
+        box.add_css_class("lingo-attention-banner");
+        if (incoming) {
+            box.add_css_class("lingo-attention-banner-incoming");
+        }
+        var icon = new Image.from_icon_name("dialog-warning-symbolic") { pixel_size = 16 };
+        icon.add_css_class("lingo-attention-icon");
+        var label = new Label(text) { xalign = 0, hexpand = true, wrap = true, selectable = true };
+        var close_btn = new Button.from_icon_name("window-close-symbolic") { has_frame = false };
+        box.append(icon);
+        box.append(label);
+        box.append(close_btn);
+
+        bool removed = false;
+        close_btn.clicked.connect(() => {
+            if (!removed) {
+                removed = true;
+                view.conversation_frame.remove_notification(box);
+            }
+        });
+
+        view.conversation_frame.add_notification(box);
+        Timeout.add_seconds(8, () => {
+            if (!removed) {
+                removed = true;
+                view.conversation_frame.remove_notification(box);
+            }
+            return false;
+        });
+    }
+
+    private void trigger_attention_nudge() {
+        if (attention_nudge_timeout_id != 0) {
+            Source.remove(attention_nudge_timeout_id);
+            attention_nudge_timeout_id = 0;
+        }
+        view.remove_css_class("lingo-attention-nudge-left");
+        view.remove_css_class("lingo-attention-nudge-right");
+        view.add_css_class("lingo-attention-flash");
+
+        int step = 0;
+        attention_nudge_timeout_id = Timeout.add(70, () => {
+            step++;
+            view.remove_css_class("lingo-attention-nudge-left");
+            view.remove_css_class("lingo-attention-nudge-right");
+            if (step >= 6) {
+                view.remove_css_class("lingo-attention-flash");
+                attention_nudge_timeout_id = 0;
+                return false;
+            }
+            if (step % 2 == 1) {
+                view.add_css_class("lingo-attention-nudge-left");
+            } else {
+                view.add_css_class("lingo-attention-nudge-right");
+            }
+            return true;
+        });
     }
 
     private bool forward_key_press_to_chat_input(EventControllerKey key_controller, uint keyval, uint keycode, Gdk.ModifierType state) {

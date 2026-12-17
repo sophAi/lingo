@@ -68,8 +68,30 @@ public class EncryptionListEntry : Plugins.EncryptionListEntry, Object {
             return;
         }
 
-        if (!(yield omemo_manager.ensure_get_keys_for_jid(conversation.account, conversation.counterpart.bare_jid))) {
-            input_status_callback(new Plugins.InputFieldStatus("This contact does not support %s encryption".printf("OMEMO"), Plugins.InputFieldStatus.MessageType.ERROR, Plugins.InputFieldStatus.InputState.NO_SEND));
+        bool checked_online = false;
+        if (yield omemo_manager.check_remote_omemo_support(conversation.account, conversation.counterpart.bare_jid, out checked_online)) {
+            omemo_manager.set_auto_downgraded(conversation, false);
+            return;
+        }
+
+        if (conversation.type_ == Conversation.Type.CHAT
+                && plugin.app.settings.omemo_auto_fallback
+                && checked_online
+                && !omemo_manager.has_known_omemo_history(conversation.account, conversation.counterpart.bare_jid)
+                && conversation.encryption == Entities.Encryption.OMEMO) {
+            omemo_manager.set_auto_downgraded(conversation, true);
+            conversation.encryption = Entities.Encryption.NONE;
+            input_status_callback(new Plugins.InputFieldStatus(
+                "對方未啟用 OMEMO，已自動切換為未加密對話",
+                Plugins.InputFieldStatus.MessageType.INFO,
+                Plugins.InputFieldStatus.InputState.NORMAL
+            ));
+        } else {
+            input_status_callback(new Plugins.InputFieldStatus(
+                "This contact does not support %s encryption".printf("OMEMO"),
+                Plugins.InputFieldStatus.MessageType.ERROR,
+                Plugins.InputFieldStatus.InputState.NO_SEND
+            ));
         }
     }
 

@@ -24,6 +24,7 @@ protected class AddContactDialog : Gtk.Dialog {
     [GtkChild] private unowned Button cancel_button;
     [GtkChild] private unowned Entry jid_entry;
     [GtkChild] private unowned Entry alias_entry;
+    [GtkChild] private unowned Entry message_entry;
 
     private StreamInteractor stream_interactor;
 
@@ -42,7 +43,7 @@ protected class AddContactDialog : Gtk.Dialog {
         try {
             Jid jid = new Jid(jid_entry.text);
             stream_interactor.get_module(RosterManager.IDENTITY).add_jid(account, jid, alias);
-            stream_interactor.get_module(PresenceManager.IDENTITY).request_subscription(account, jid);
+            stream_interactor.get_module(PresenceManager.IDENTITY).request_subscription(account, jid, message_entry.text);
             close();
         } catch (InvalidJidError e) {
             warning("Tried to add contact with invalid Jid: %s", e.message);

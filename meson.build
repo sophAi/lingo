@@ -31,7 +31,9 @@ dep_gstreamer_rtp = dependency('gstreamer-rtp-1.0', disabler: true, required: ge
 dep_gstreamer_video = dependency('gstreamer-video-1.0', disabler: true, required: get_option('plugin-rtp'))
 dep_gtk4 = dependency('gtk4')
 dep_icu_uc = dependency('icu-uc')
-dep_libadwaita = dependency('libadwaita-1', version: '>=1.2')
+dep_adwaita = dependency('libadwaita-1', version: '>=1.2')
+dep_dbusmenu_glib = dependency('dbusmenu-glib-0.4')
+dep_libadwaita = dep_adwaita
 dep_libcanberra = dependency('libcanberra', disabler: true, required: get_option('plugin-notification-sound'))
 dep_libgcrypt = dependency('libgcrypt', disabler: true, required: plugin_crypto)
 dep_libqrencode = dependency('libqrencode', disabler: true, required: get_option('plugin-omemo'))
@@ -40,7 +42,13 @@ dep_libomemo_c = dependency('libomemo-c', disabler: true, required: get_option('
 dep_libsoup = dependency('libsoup-3.0', disabler: true, required: get_option('plugin-http-files'))
 dep_nice = dependency('nice', version: '>=0.1.15', disabler: true, required: get_option('plugin-ice'))
 dep_m = meson.get_compiler('c').find_library('m', required: false)
-dep_sqlite3 = dependency('sqlite3', version: '>=3.24')
+dep_sqlcipher = dependency('sqlcipher', required: get_option('sqlcipher'))
+dep_libsecret = dependency('libsecret-1', required: get_option('sqlcipher'))
+if not dep_sqlcipher.found()
+    dep_sqlite3 = dependency('sqlite3', version: '>=3.24')
+endif
+
+summary('SQLCipher database encryption', dep_sqlcipher.found(), section: 'Security')
 
 dep_webrtc_audio_processing = dependency('webrtc-audio-processing-1', required: false)
 if not dep_webrtc_audio_processing.found()

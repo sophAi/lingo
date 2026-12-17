@@ -10,6 +10,11 @@ public class NotificationEvents : StreamInteractionModule, Object {
     public string id { get { return IDENTITY.id; } }
 
     public signal void notify_content_item(ContentItem content_item, Conversation conversation);
+    public signal void preview_sound_requested(string event_key);
+
+    public void request_sound_preview(string event_key) {
+        preview_sound_requested(event_key);
+    }
 
     private StreamInteractor stream_interactor;
     private Future<NotificationProvider> notifier;
@@ -31,6 +36,7 @@ public class NotificationEvents : StreamInteractionModule, Object {
         stream_interactor.get_module(MucManager.IDENTITY).voice_request_received.connect((account, room_jid, from_jid, nick) => on_voice_request_received.begin(account, room_jid, from_jid, nick));
 
         stream_interactor.get_module(Calls.IDENTITY).call_incoming.connect((call, state, conversation, video, multiparty) => on_call_incoming.begin(call, state, conversation, video, multiparty));
+        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conversation, from, body) => on_attention_received.begin(conversation, from, body));
         stream_interactor.connection_manager.connection_error.connect((account, error) => on_connection_error.begin(account, error));
         stream_interactor.get_module(ChatInteraction.IDENTITY).focused_in.connect((conversation) => on_focused_in.begin(conversation));
 
@@ -143,6 +149,14 @@ public class NotificationEvents : StreamInteractionModule, Object {
         yield notifier.notify_muc_invite(account, room_jid, from_jid, inviter_display_name);
     }
 
+    private async void on_attention_received(Conversation conversation, Jid from, string? body) {
+        if (conversation.get_notification_setting(stream_interactor) == Conversation.NotifySetting.OFF) return;
+
+        string conversation_display_name = get_conversation_display_name(stream_interactor, conversation, null);
+        NotificationProvider notifier = yield notifier.wait_async();
+        yield notifier.notify_attention(conversation, conversation_display_name, body);
+    }
+
     private async void on_connection_error(Account account, ConnectionManager.ConnectionError error) {
         NotificationProvider notifier = yield notifier.wait_async();
         yield notifier.notify_connection_error(account, error);
@@ -166,6 +180,7 @@ public interface NotificationProvider : Object {
     public abstract async void notify_connection_error(Account account, ConnectionManager.ConnectionError error);
     public abstract async void notify_muc_invite(Account account, Jid room_jid, Jid from_jid, string inviter_display_name);
     public abstract async void notify_voice_request(Conversation conversation, Jid from_jid);
+    public abstract async void notify_attention(Conversation conversation, string conversation_display_name, string? body);
 
     public abstract async void retract_content_item_notifications();
     public abstract async void retract_conversation_notifications(Conversation conversation);

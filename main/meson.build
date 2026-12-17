@@ -1,6 +1,8 @@
 subdir('po')
 dependencies = [
+    dep_dbusmenu_glib,
     dep_dino,
+    dep_gdk_pixbuf,
     dep_gee,
     dep_glib,
     dep_gmodule,
@@ -24,6 +26,7 @@ sources = files(
     'src/ui/add_conversation/select_contact_dialog.vala',
     'src/ui/add_conversation/select_jid_fragment.vala',
     'src/ui/application.vala',
+    'src/ui/buddy_list_window.vala',
     'src/ui/call_window/audio_settings_popover.vala',
     'src/ui/call_window/call_bottom_bar.vala',
     'src/ui/call_window/call_connection_details_window.vala',
@@ -48,6 +51,7 @@ sources = files(
     'src/ui/conversation_content_view/date_separator_populator.vala',
     'src/ui/conversation_content_view/file_default_widget.vala',
     'src/ui/conversation_content_view/file_image_widget.vala',
+    'src/ui/conversation_content_view/image_album_widget.vala',
     'src/ui/conversation_content_view/file_transmission_progress.vala',
     'src/ui/conversation_content_view/file_widget.vala',
     'src/ui/conversation_content_view/item_actions.vala',
@@ -68,9 +72,11 @@ sources = files(
     'src/ui/conversation_view.vala',
     'src/ui/conversation_view_controller.vala',
     'src/ui/file_send_overlay.vala',
+    'src/ui/friend_requests_dialog.vala',
     'src/ui/global_search.vala',
     'src/ui/main_window.vala',
     'src/ui/main_window_controller.vala',
+    'src/ui/tray_icon.vala',
     'src/ui/notifier_freedesktop.vala',
     'src/ui/notifier_gnotifications.vala',
     'src/ui/occupant_menu/list.vala',
@@ -88,6 +94,7 @@ sources = files(
     'src/ui/widgets/avatar_picture.vala',
     'src/ui/widgets/date_separator.vala',
     'src/ui/widgets/fixed_ratio_picture.vala',
+    'src/ui/widgets/image_lightbox_window.vala',
     'src/ui/widgets/natural_size_increase.vala',
     'src/view_model/account_details.vala',
     'src/view_model/conversation_details.vala',
@@ -154,3 +161,11 @@ install_data('data/icons/scalable/apps/im.dino.Dino.svg', install_dir: get_optio
 install_data('data/im.dino.Dino.appdata.xml', install_dir: get_option('datadir') / 'metainfo')
 install_data('data/im.dino.Dino.desktop', install_dir: get_option('datadir') / 'applications')
 install_data('data/im.dino.Dino.service', install_dir: get_option('datadir') / 'dbus-1/services')
+install_data(
+    'data/sounds/purple/alert.wav',
+    'data/sounds/purple/login.wav',
+    'data/sounds/purple/logout.wav',
+    'data/sounds/purple/receive.wav',
+    'data/sounds/purple/send.wav',
+    install_dir: get_option('datadir') / 'dino/sounds/purple'
+)

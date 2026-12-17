@@ -151,6 +151,22 @@ namespace Dino.Ui {
             GLib.Application.get_default().send_notification(null, notification);
         }
 
+        public async void notify_attention(Conversation conversation, string conversation_display_name, string? body) {
+            string alert_text = (body != null && body.strip().length > 0)
+                ? @"要求你注意！ $(body.strip())"
+                : "要求你注意！";
+            Notification notification = new Notification(conversation_display_name);
+            notification.set_body(alert_text);
+            notification.set_urgent(true);
+            try {
+                notification.set_icon(yield get_conversation_icon(conversation));
+            } catch (Error e) { }
+            notification.set_default_action_and_target_value("app.open-conversation", new Variant.int32(conversation.id));
+            string notif_id = conversation.id.to_string() + "-attention";
+            GLib.Application.get_default().send_notification(notif_id, notification);
+            active_ids.add(notif_id);
+        }
+
         public async void retract_content_item_notifications() {
             if (active_conversation_ids == null) {
                 Gee.List<Conversation> conversations = stream_interactor.get_module(ConversationManager.IDENTITY).get_active_conversations();
@@ -170,6 +186,11 @@ namespace Dino.Ui {
             string subscription_id = conversation.id.to_string() + "-subscription";
             if (active_ids.contains(subscription_id)) {
                 GLib.Application.get_default().withdraw_notification(subscription_id);
+            }
+            string attention_id = conversation.id.to_string() + "-attention";
+            if (active_ids.contains(attention_id)) {
+                GLib.Application.get_default().withdraw_notification(attention_id);
+                active_ids.remove(attention_id);
             }
         }
 

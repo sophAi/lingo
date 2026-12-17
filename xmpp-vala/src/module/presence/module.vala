@@ -13,15 +13,19 @@ namespace Xmpp.Presence {
         public signal void received_available_show(XmppStream stream, Jid jid, string show);
         public signal void received_unavailable(XmppStream stream, Presence.Stanza presence);
         public signal void received_subscription_request(XmppStream stream, Jid jid);
+        public signal void received_subscription_request_with_status(XmppStream stream, Jid jid, string? status_message);
         public signal void received_subscription_approval(XmppStream stream, Jid jid);
         public signal void received_unsubscription(XmppStream stream, Jid jid);
 
         public bool available_resource = true;
 
-        public void request_subscription(XmppStream stream, Jid bare_jid) {
+        public void request_subscription(XmppStream stream, Jid bare_jid, string? status_message = null) {
             Presence.Stanza presence = new Presence.Stanza();
             presence.to = bare_jid;
             presence.type_ = Presence.Stanza.TYPE_SUBSCRIBE;
+            if (status_message != null && status_message.strip().length > 0) {
+                presence.status = status_message.strip();
+            }
             send_presence(stream, presence);
         }
 
@@ -81,6 +85,7 @@ namespace Xmpp.Presence {
                     break;
                 case Presence.Stanza.TYPE_SUBSCRIBE:
                     received_subscription_request(stream, presence.from);
+                    received_subscription_request_with_status(stream, presence.from, presence.status);
                     break;
                 case Presence.Stanza.TYPE_SUBSCRIBED:
                     received_subscription_approval(stream, presence.from);

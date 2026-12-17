@@ -8,6 +8,9 @@ class StanzaTest : Gee.TestCase {
         add_async_test("typical_stream", (cb) => { test_typical_stream.begin(cb); });
         add_async_test("ack_stream", (cb) => { test_ack_stream.begin(cb); });
         add_test("get_attribute_(u)int", test_get_attribute_int);
+        add_test("presence_subscribe_status", test_presence_subscribe_status);
+        add_test("attention_stanza", test_attention_stanza);
+        add_test("vcard_publish_iq", test_vcard_publish_iq);
     }
 
     private async void test_node_one(Gee.TestFinishedCallback cb) {
@@ -134,6 +137,55 @@ class StanzaTest : Gee.TestCase {
         fail_if_not_eq_int(stanza_node.get_attribute_int("bar", -2), -2);
         fail_if_not_eq_uint(stanza_node.get_attribute_uint("bar", 3), 3);
 
+    }
+
+    private void test_presence_subscribe_status() {
+        try {
+            var presence = new Xmpp.Presence.Stanza();
+            presence.to = new Jid("bob@chatterboxtown.us");
+            presence.type_ = Xmpp.Presence.Stanza.TYPE_SUBSCRIBE;
+            presence.status = "Hi, please add me";
+
+            var parsed = new Xmpp.Presence.Stanza.from_stanza(presence.stanza, new Jid("alice@chatterboxtown.us/res"));
+            fail_if_not_eq_str(parsed.type_, Xmpp.Presence.Stanza.TYPE_SUBSCRIBE);
+            fail_if_not_eq_str(parsed.status, "Hi, please add me");
+        } catch (InvalidJidError e) {
+            fail_if_reached("Unexpected InvalidJidError");
+        }
+    }
+
+    private void test_attention_stanza() {
+        try {
+            var to = new Jid("bob@example.com/pidgin");
+            var msg = Xmpp.Xep.Attention.Module.build_attention_stanza(to, "Wake up!");
+            fail_if_not_eq_str(msg.type_, MessageStanza.TYPE_HEADLINE);
+            fail_if_not_eq_str(msg.body, "Wake up!");
+            fail_if_not(msg.stanza.get_subnode("attention", Xmpp.Xep.Attention.NS_URI) != null);
+            fail_if_not(msg.stanza.get_subnode(Xmpp.Xep.MessageProcessingHints.HINT_NO_STORE, "urn:xmpp:hints") != null);
+            fail_if_not(Xmpp.Xep.Attention.Module.is_attention_message(msg));
+
+            var delayed = Xmpp.Xep.Attention.Module.build_attention_stanza(to);
+            Xmpp.Xep.DelayedDelivery.Module.set_message_delay(delayed, new DateTime.utc(2026, 1, 1, 0, 0, 0));
+            fail_if(Xmpp.Xep.Attention.Module.is_attention_message(delayed));
+
+            var err = Xmpp.Xep.Attention.Module.build_attention_stanza(to);
+            err.type_ = "error";
+            fail_if(Xmpp.Xep.Attention.Module.is_attention_message(err));
+        } catch (InvalidJidError e) {
+            fail_if_reached("Unexpected InvalidJidError");
+        }
+    }
+
+    private void test_vcard_publish_iq() {
+        uint8[] dummy_png = { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
+        var iq = Xmpp.Xep.VCard.build_publish_iq(dummy_png, "image/png");
+        fail_if_not_eq_str(iq.type_, Iq.Stanza.TYPE_SET);
+        var vcard = iq.stanza.get_subnode("vCard", "vcard-temp");
+        fail_if(vcard == null);
+        var photo = vcard.get_subnode("PHOTO", "vcard-temp");
+        fail_if(photo == null);
+        fail_if_not_eq_str(photo.get_deep_string_content("TYPE"), "image/png");
+        fail_if_not_eq_str(photo.get_deep_string_content("BINVAL"), Base64.encode(dummy_png));
     }
 
 }

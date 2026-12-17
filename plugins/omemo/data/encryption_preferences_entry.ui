@@ -21,6 +21,16 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="auto_fallback_row">
+            <property name="activatable-widget">auto_fallback_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="auto_fallback_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <!-- TODO: make this a SwitchRow once we depend on Adwaita 1.4-->
           <object class="AdwActionRow" id="automatically_accept_new_row">
             <property name="activatable-widget">automatically_accept_new_switch</property>

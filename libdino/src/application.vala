@@ -59,6 +59,7 @@ public interface Application : GLib.Application {
         FallbackBody.start(stream_interactor, db);
         ContactModels.start(stream_interactor);
         StatelessFileSharing.start(stream_interactor, db);
+        MaintenanceManager.start(stream_interactor, db, settings);
 
         create_actions();
 
@@ -113,7 +114,7 @@ public interface Application : GLib.Application {
     }
 
     public static string get_storage_dir() {
-        return Path.build_filename(Environment.get_user_data_dir(), "dino");
+        return Dino.get_storage_dir();
     }
 
     public static unowned Application get_default() {

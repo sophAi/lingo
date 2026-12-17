@@ -9,13 +9,20 @@ public class CounterpartInteractionManager : StreamInteractionModule, Object {
     public string id { get { return IDENTITY.id; } }
 
     public signal void received_state(Conversation conversation, string state);
+    public signal void received_attention(Conversation conversation, Jid from, string? body);
+    public signal void sent_attention(Conversation conversation);
     public signal void received_marker(Account account, Jid jid, Entities.Message message, Entities.Message.Marked marker);
     public signal void received_message_received(Account account, Jid jid, Entities.Message message);
     public signal void received_message_displayed(Account account, Jid jid, Entities.Message message);
 
+    private const int64 ATTENTION_SEND_COOLDOWN_US = 5 * 1000000;
+    private const int64 ATTENTION_RECV_COOLDOWN_US = 3 * 1000000;
+
     private StreamInteractor stream_interactor;
     private HashMap<Conversation, HashMap<Jid, DateTime>> typing_since = new HashMap<Conversation, HashMap<Jid, DateTime>>(Conversation.hash_func, Conversation.equals_func);
     private HashMap<string, string> marker_wo_message = new HashMap<string, string>();
+    private HashMap<Conversation, int64?> last_attention_sent = new HashMap<Conversation, int64?>(Conversation.hash_func, Conversation.equals_func);
+    private HashMap<Conversation, int64?> last_attention_received = new HashMap<Conversation, int64?>(Conversation.hash_func, Conversation.equals_func);
 
     public static void start(StreamInteractor stream_interactor) {
         CounterpartInteractionManager m = new CounterpartInteractionManager(stream_interactor);
@@ -73,6 +80,64 @@ public class CounterpartInteractionManager : StreamInteractionModule, Object {
         stream_interactor.module_manager.get_module(account, Xep.ChatStateNotifications.Module.IDENTITY).chat_state_received.connect((stream, jid, state, stanza) => {
             on_chat_state_received.begin(account, jid, state, stanza);
         });
+        stream_interactor.module_manager.get_module(account, Xep.Attention.Module.IDENTITY).attention_received.connect((stream, from, stanza) => {
+            on_attention_received(account, from, stanza);
+        });
+    }
+
+    public bool send_attention(Conversation conversation, string? body = null) {
+        if (conversation.type_ == Conversation.Type.GROUPCHAT) return false;
+
+        int64 now = GLib.get_monotonic_time();
+        if (last_attention_sent.has_key(conversation) &&
+                now - last_attention_sent[conversation] < ATTENTION_SEND_COOLDOWN_US) {
+            return false;
+        }
+
+        XmppStream? stream = stream_interactor.get_stream(conversation.account);
+        if (stream == null) return false;
+
+        Xep.Attention.Module? attn_mod = stream.get_module(Xep.Attention.Module.IDENTITY);
+        if (attn_mod == null) return false;
+
+        if (conversation.type_ == Conversation.Type.GROUPCHAT_PM) {
+            attn_mod.send_attention(stream, conversation.counterpart, body);
+        } else {
+            Gee.List<Jid>? full_jids = stream_interactor.get_module(PresenceManager.IDENTITY).get_full_jids(conversation.counterpart, conversation.account);
+            if (full_jids != null && full_jids.size > 0) {
+                foreach (Jid full_jid in full_jids) {
+                    attn_mod.send_attention(stream, full_jid, body);
+                }
+            } else {
+                attn_mod.send_attention(stream, conversation.counterpart.bare_jid, body);
+            }
+        }
+
+        last_attention_sent[conversation] = now;
+        sent_attention(conversation);
+        return true;
+    }
+
+    private void on_attention_received(Account account, Jid from, MessageStanza stanza) {
+        if (from.equals_bare(account.bare_jid)) return;
+
+        ConversationManager cm = stream_interactor.get_module(ConversationManager.IDENTITY);
+        Conversation conversation;
+        if (from.is_full() && cm.get_conversation(from.bare_jid, account, Conversation.Type.GROUPCHAT) != null) {
+            conversation = cm.create_conversation(from, account, Conversation.Type.GROUPCHAT_PM);
+        } else {
+            conversation = cm.create_conversation(from.bare_jid, account, Conversation.Type.CHAT);
+        }
+        cm.start_conversation(conversation);
+
+        int64 now = GLib.get_monotonic_time();
+        if (last_attention_received.has_key(conversation) &&
+                now - last_attention_received[conversation] < ATTENTION_RECV_COOLDOWN_US) {
+            return;
+        }
+        last_attention_received[conversation] = now;
+
+        received_attention(conversation, from, stanza.body);
     }
 
     private void clear_chat_state(Conversation conversation, Jid jid) {

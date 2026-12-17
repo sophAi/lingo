@@ -35,6 +35,13 @@ public class MessageStorage : StreamInteractionModule, Object {
         cache_message(message, conversation);
     }
 
+    public void clear_cache() {
+        messages_by_db_id.clear();
+        messages_by_stanza_id.clear();
+        messages_by_server_id.clear();
+        message_refs.clear();
+    }
+
     public Gee.List<Message> get_messages(Conversation conversation, int count = 50) {
         var query = db.message.select()
                 .with(db.message.account_id, "=", conversation.account.id)

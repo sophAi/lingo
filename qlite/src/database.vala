@@ -24,14 +24,61 @@ public class Database {
 
     public void init(Table[] tables) {
         Sqlite.config(Config.SERIALIZED);
+#if USE_SQLCIPHER
+        ensure_not_plaintext_sqlite(file_name);
+#endif
         int ec = Sqlite.Database.open_v2(file_name, out db, OPEN_READWRITE | OPEN_CREATE | 0x00010000);
         if (ec != Sqlite.OK) {
             error(@"SQLite error: %d - %s", db.errcode(), db.errmsg());
         }
+#if USE_SQLCIPHER
+        if (db.exec(KeyProvider.get_pragma_key_sql(file_name)) != Sqlite.OK) {
+            error(@"SQLCipher key setup failed for $file_name: %d - %s", db.errcode(), db.errmsg());
+        }
+        if (db.exec("PRAGMA cipher_compatibility = 4;") != Sqlite.OK) {
+            error(@"SQLCipher compatibility setup failed for $file_name: %d - %s", db.errcode(), db.errmsg());
+        }
+        if (db.exec("SELECT count(*) FROM sqlite_master;") != Sqlite.OK) {
+            error(@"SQLCipher key verification failed for $file_name: %d - %s", db.errcode(), db.errmsg());
+        }
+#endif
         this.tables = tables;
         if (debug) db.trace((message) => print(@"Qlite trace: $message\n"));
         start_migration();
     }
+
+#if USE_SQLCIPHER
+    private static void ensure_not_plaintext_sqlite(string path) {
+        if (path == ":memory:" || path.has_prefix("file::memory:")) {
+            return;
+        }
+        if (!FileUtils.test(path, FileTest.EXISTS)) {
+            return;
+        }
+        FileStream? fs = FileStream.open(path, "rb");
+        if (fs == null) {
+            return;
+        }
+        uint8[] header = new uint8[16];
+        size_t n = fs.read(header);
+        if (n < 16) {
+            return;
+        }
+        const string MAGIC = "SQLite format 3";
+        bool is_plain = (header[15] == 0);
+        if (is_plain) {
+            for (int i = 0; i < 15; i++) {
+                if (header[i] != (uint8) MAGIC[i]) {
+                    is_plain = false;
+                    break;
+                }
+            }
+        }
+        if (is_plain) {
+            error(@"Refusing to open unencrypted SQLite database '$path' with SQLCipher.");
+        }
+    }
+#endif
 
     public void ensure_init() {
         if (tables == null) error(@"Database $file_name was not initialized, call init()");

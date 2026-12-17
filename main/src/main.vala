@@ -14,6 +14,20 @@ void main(string[] args) {
         Intl.textdomain(GETTEXT_PACKAGE);
         internationalize(GETTEXT_PACKAGE, search_path_generator.get_locale_path(GETTEXT_PACKAGE, LOCALE_INSTALL_DIR));
 
+        string? profile = null;
+        for (int i = 1; i < args.length; i++) {
+            if (args[i] == "--") {
+                break;
+            }
+            if (args[i].has_prefix("--profile=")) {
+                profile = args[i].substring("--profile=".length);
+            } else if (args[i] == "--profile" && i + 1 < args.length) {
+                profile = args[i + 1];
+                i++;
+            }
+        }
+        Dino.set_profile(profile);
+
         Gtk.init();
         Dino.Ui.Application app = new Dino.Ui.Application() { search_path_generator=search_path_generator };
         Plugins.Loader loader = new Plugins.Loader(app);

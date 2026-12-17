@@ -8,71 +8,134 @@
             <class name="dino-chatinput"/>
         </style>
         <child>
+            <object class="GtkBox" id="toolbar_box">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">2</property>
+                <property name="margin_start">14</property>
+                <property name="margin_end">14</property>
+                <style>
+                    <class name="lingo-chat-toolbar"/>
+                </style>
+                <child>
+                    <object class="GtkMenuButton" id="encryption_button">
+                        <property name="icon-name">changes-allow-symbolic</property>
+                        <property name="has-frame">False</property>
+                        <property name="tooltip-text">Encryption</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                            <class name="image-button"/>
+                        </style>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkSeparator" id="file_separator">
+                        <property name="orientation">vertical</property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkButton" id="file_button">
+                        <property name="icon-name">mail-attachment-symbolic</property>
+                        <property name="tooltip-text">Send File / Image</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                            <class name="dino-attach-button"/>
+                            <class name="image-button"/>
+                        </style>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkMenuButton" id="emoji_button">
+                        <property name="icon-name">emoji-people-symbolic</property>
+                        <property name="has-frame">False</property>
+                        <property name="tooltip-text">Insert Emoji</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                            <class name="image-button"/>
+                        </style>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkSeparator">
+                        <property name="orientation">vertical</property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkButton" id="attention_button">
+                        <property name="tooltip-text">要求對方注意！(XEP-0224 Attention)</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                            <class name="lingo-attention-button"/>
+                        </style>
+                        <property name="child">
+                            <object class="GtkBox">
+                                <property name="orientation">horizontal</property>
+                                <property name="spacing">4</property>
+                                <child>
+                                    <object class="GtkImage">
+                                        <property name="icon-name">dialog-warning-symbolic</property>
+                                        <property name="pixel-size">16</property>
+                                        <style>
+                                            <class name="lingo-attention-icon"/>
+                                        </style>
+                                    </object>
+                                </child>
+                                <child>
+                                    <object class="GtkLabel">
+                                        <property name="label">注意！(_A)</property>
+                                        <property name="use-underline">True</property>
+                                    </object>
+                                </child>
+                            </object>
+                        </property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkBox">
+                        <property name="hexpand">True</property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkButton" id="transparency_button">
+                        <property name="icon-name">view-reveal-symbolic</property>
+                        <property name="action-name">app.toggle_transparency</property>
+                        <property name="tooltip-text">Toggle Window Translucency</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                            <class name="image-button"/>
+                        </style>
+                    </object>
+                </child>
+            </object>
+        </child>
+        <child>
             <object class="GtkFrame" id="frame">
                 <property name="margin_start">14</property>
                 <property name="margin_end">14</property>
                 <property name="child">
                     <object class="GtkBox" id="outer_box">
                         <child>
-                            <object class="GtkButton" id="file_button">
-                                <property name="icon-name">mail-attachment-symbolic</property>
-                                <property name="margin-top">2</property>
-                                <property name="valign">start</property>
-                                <style>
-                                    <class name="flat"/>
-                                    <class name="dino-chatinput-button"/>
-                                    <class name="dino-attach-button"/>
-                                    <class name="image-button"/>
-                                </style>
-                            </object>
-                        </child>
-                        <child>
-                            <object class="GtkSeparator" id="file_separator">
-                                <property name="orientation">vertical</property>
-                            </object>
-                        </child>
-                        <child>
                             <object class="GtkBox">
                                 <property name="orientation">vertical</property>
+                                <property name="hexpand">True</property>
                                 <child>
                                     <object class="GtkBox" id="quote_box">
-                                        <property name="margin-top">10</property>
-                                        <property name="margin-start">10</property>
-                                        <property name="margin-end">10</property>
+                                        <property name="margin_top">10</property>
+                                        <property name="margin_start">10</property>
+                                        <property name="margin_end">10</property>
                                         <property name="visible">False</property>
                                     </object>
                                 </child>
                                 <child>
                                     <object class="DinoUiChatTextView" id="chat_text_view">
                                         <property name="margin_start">7</property>
+                                        <property name="margin_end">7</property>
                                     </object>
                                 </child>
-                            </object>
-                        </child>
-                        <child>
-                            <object class="GtkMenuButton" id="emoji_button">
-                                <property name="icon-name">emoji-people-symbolic</property>
-                                <property name="has-frame">False</property>
-                                <property name="margin-top">2</property>
-                                <property name="valign">start</property>
-                                <style>
-                                    <class name="flat"/>
-                                    <class name="dino-chatinput-button"/>
-                                    <class name="image-button"/>
-                                </style>
-                            </object>
-                        </child>
-                        <child>
-                            <object class="GtkMenuButton" id="encryption_button">
-                                <property name="icon-name">changes-allow-symbolic</property>
-                                <property name="has-frame">False</property>
-                                <property name="margin-top">2</property>
-                                <property name="valign">start</property>
-                                <style>
-                                    <class name="flat"/>
-                                    <class name="dino-chatinput-button"/>
-                                    <class name="image-button"/>
-                                </style>
                             </object>
                         </child>
                     </object>

@@ -99,6 +99,17 @@ public class MessageMetaItem : ContentMetaItem {
 
         markup_text = Util.remove_fallbacks_adjust_markups(markup_text, message.quoted_item_id > 0, message.get_fallbacks(), markups);
 
+        DateTime local_time = (message.time ?? new DateTime.now_utc()).to_local();
+        string time_str = local_time.format("(%H時%M分%S秒)");
+        string raw_sender = Util.get_participant_display_name(stream_interactor, conversation, message.from, true);
+        bool is_dark = Util.is_dark_theme(this.label);
+        string sender_color = (message.direction == Message.DIRECTION_SENT)
+            ? (is_dark ? "#6eb5ff" : "#16569e")
+            : (is_dark ? "#ff7b7b" : "#a82525");
+        string enc_tag = (message.encryption == Encryption.OMEMO || message.encryption == Encryption.PGP) ? " 🔒" : "";
+        string prefix_plain = @"$time_str $raw_sender$enc_tag: ";
+        uint prefix_bytes = (uint) prefix_plain.length;
+
         var bold_attr = Pango.attr_weight_new(Pango.Weight.BOLD);
         var italic_attr = Pango.attr_style_new(Pango.Style.ITALIC);
         var strikethrough_attr = Pango.attr_strikethrough_new(true);
@@ -114,8 +125,10 @@ public class MessageMetaItem : ContentMetaItem {
                 span.end_char += length;
             }
 
-            bold_attr.end_index = display_name.length;
-            italic_attr.end_index = display_name.length;
+            bold_attr.start_index = prefix_bytes;
+            bold_attr.end_index = prefix_bytes + display_name.length;
+            italic_attr.start_index = prefix_bytes;
+            italic_attr.end_index = prefix_bytes + display_name.length;
             attrs.insert(bold_attr.copy());
             attrs.insert(italic_attr.copy());
         }
@@ -134,8 +147,8 @@ public class MessageMetaItem : ContentMetaItem {
                         attr = Pango.attr_strikethrough_new(true);
                         break;
                 }
-                attr.start_index = markup_text.index_of_nth_char(markup.start_char);
-                attr.end_index = markup_text.index_of_nth_char(markup.end_char);
+                attr.start_index = prefix_bytes + markup_text.index_of_nth_char(markup.start_char);
+                attr.end_index = prefix_bytes + markup_text.index_of_nth_char(markup.end_char);
                 attrs.insert(attr.copy());
             }
         }
@@ -186,6 +199,10 @@ public class MessageMetaItem : ContentMetaItem {
             theme_dependent = true;
             additional_info = AdditionalInfo.DELIVERY_FAILED;
         }
+
+        string prefix_markup = @"<span foreground='$sender_color'>$(GLib.Markup.escape_text(time_str)) <b>$(GLib.Markup.escape_text(raw_sender))$enc_tag:</b></span> ";
+        markup_text = prefix_markup + markup_text;
+        theme_dependent = true;
 
         if (theme_dependent && realize_id == -1) {
             realize_id = label.realize.connect(update_label);

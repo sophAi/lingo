@@ -14,6 +14,7 @@ public class EncryptionButton {
     private string? current_icon;
     private StreamInteractor stream_interactor;
     private SimpleAction action;
+    private bool updating_from_action = false;
     ulong conversation_encryption_handler_id = -1;
 
     public EncryptionButton(StreamInteractor stream_interactor, MenuButton menu_button) {
@@ -42,7 +43,20 @@ public class EncryptionButton {
         action = new SimpleAction.stateful("encryption", VariantType.INT32, new Variant.int32(Encryption.NONE));
         action.activate.connect((parameter) => {
             action.set_state(parameter);
-            conversation.encryption = (Encryption) parameter.get_int32();
+            Encryption chosen = (Encryption) parameter.get_int32();
+            updating_from_action = true;
+            if (chosen == Encryption.NONE && conversation != null) {
+                Dino.Application? app_inst = GLib.Application.get_default() as Dino.Application;
+                if (app_inst != null && app_inst.db != null) {
+                    app_inst.db.conversation_settings.upsert()
+                        .value(app_inst.db.conversation_settings.conversation_id, conversation.id, true)
+                        .value(app_inst.db.conversation_settings.key, "omemo_auto_downgraded", true)
+                        .value(app_inst.db.conversation_settings.value, "false")
+                        .perform();
+                }
+            }
+            conversation.encryption = chosen;
+            updating_from_action = false;
             encryption_changed(conversation.encryption);
         });
         action_group.insert(action);
@@ -107,6 +121,9 @@ public class EncryptionButton {
         conversation_encryption_handler_id = conversation.notify["encryption"].connect(() => {
             update_encryption_menu_state();
             update_encryption_menu_icon();
+            if (!updating_from_action && conversation.encryption != Encryption.NONE) {
+                encryption_changed(conversation.encryption);
+            }
         });
     }
 }

@@ -95,6 +95,10 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         hash_table["image-data"] = yield get_conversation_icon(conversation);
         hash_table["desktop-entry"] = new Variant.string(Dino.Application.get_default().get_application_id());
         hash_table["category"] = new Variant.string("im.received");
+        var content_settings = Dino.Application.get_default().settings;
+        if (content_settings.mute_sounds || content_settings.sound_new_message) {
+            hash_table["suppress-sound"] = new Variant.boolean(true);
+        }
         string[] actions = new string[] {"default", "Open conversation"};
         try {
             uint32 notification_id = yield dbus_notifications.notify("Dino", replace_id, "", conversation_display_name, body, actions, hash_table, -1);
@@ -118,7 +122,11 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
 
         HashTable<string, Variant> hash_table = new HashTable<string, Variant>(null, null);
         hash_table["image-path"] = "call-start-symbolic";
-        hash_table["sound-name"] = new Variant.string("phone-incoming-call");
+        if (Dino.Application.get_default().settings.mute_sounds) {
+            hash_table["suppress-sound"] = new Variant.boolean(true);
+        } else {
+            hash_table["sound-name"] = new Variant.string("phone-incoming-call");
+        }
         hash_table["urgency"] = new Variant.byte(2);
         hash_table["desktop-entry"] = new Variant.string(Dino.Application.get_default().get_application_id());
         hash_table["category"] = new Variant.string("call.incoming");
@@ -274,6 +282,41 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
             });
         } catch (Error e) {
             warning("Failed showing voice request notification: %s", e.message);
+        }
+    }
+
+    public async void notify_attention(Conversation conversation, string conversation_display_name, string? body) {
+        string alert_text = (body != null && body.strip().length > 0)
+            ? @"要求你注意！ $(body.strip())"
+            : "要求你注意！";
+        if (supports_body_markup) {
+            alert_text = Markup.escape_text(alert_text);
+        }
+
+        HashTable<string, Variant> hash_table = new HashTable<string, Variant>(null, null);
+        hash_table["image-data"] = yield get_conversation_icon(conversation);
+        hash_table["urgency"] = new Variant.byte(2);
+        var att_settings = Dino.Application.get_default().settings;
+        if (att_settings.mute_sounds || att_settings.sound_attention) {
+            hash_table["suppress-sound"] = new Variant.boolean(true);
+        } else {
+            hash_table["sound-name"] = new Variant.string("message-new-instant");
+        }
+        hash_table["desktop-entry"] = new Variant.string(Dino.Application.get_default().get_application_id());
+        hash_table["category"] = new Variant.string("im.received");
+        string[] actions = new string[] {"default", "Open conversation"};
+
+        try {
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", conversation_display_name, alert_text, actions, hash_table, -1);
+            add_action_listener(notification_id, "default", () => {
+                GLib.Application.get_default().activate_action("open-conversation", new Variant.int32(conversation.id));
+            });
+            if (!conversation_notifications.has_key(conversation)) {
+                conversation_notifications[conversation] = new ArrayList<uint32>();
+            }
+            conversation_notifications[conversation].add(notification_id);
+        } catch (Error e) {
+            warning("Failed showing attention notification: %s", e.message);
         }
     }
 

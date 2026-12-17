@@ -111,6 +111,31 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("send-marker", general_page, "send-marker", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notifications", general_page, "notifications", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("convert-utf8-smileys", general_page, "convert-emojis", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("tray-icon", general_page, "tray-icon", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("tray-blink-new-message", general_page, "tray-blink-new-message", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("mute-sounds", general_page, "mute-sounds", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("buddy-list-font-family", general_page, "buddy-list-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("buddy-list-font-size", general_page, "buddy-list-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-font-family", general_page, "chatbox-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-font-size", general_page, "chatbox-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        general_page.maintenance_manager = stream_interactor.get_module(MaintenanceManager.IDENTITY);
+        settings.bind_property("backup-enabled", general_page, "backup-enabled", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("backup-interval-days", general_page, "backup-interval-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("backup-retention-count", general_page, "backup-retention-count", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("backup-dir", general_page, "backup-dir", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("backup-include-files", general_page, "backup-include-files", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("last-backup-time", general_page, "last-backup-time", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("cleanup-auto-enabled", general_page, "cleanup-auto-enabled", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("cleanup-retention-days", general_page, "cleanup-retention-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("cleanup-delete-files", general_page, "cleanup-delete-files", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("cleanup-delete-logs", general_page, "cleanup-delete-logs", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("cleanup-backup-before", general_page, "cleanup-backup-before", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("last-cleanup-time", general_page, "last-cleanup-time", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        general_page.notification_events = stream_interactor.get_module(NotificationEvents.IDENTITY);
+        settings.bind_property("sound-new-message", general_page, "sound-new-message", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("sound-when-focused", general_page, "sound-when-focused", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("sound-buddy-online", general_page, "sound-buddy-online", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("sound-attention", general_page, "sound-attention", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
     }
 }
 

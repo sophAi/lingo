@@ -72,6 +72,12 @@ public class TrustManager {
         return db.identity_meta.with_address(identity_id, jid.to_string()).with(db.identity_meta.last_active, ">", 0).count() > 0;
     }
 
+    public bool has_known_omemo_history(Account account, Jid jid) {
+        int identity_id = db.identity.get_id(account.id);
+        if (identity_id < 0) return false;
+        return db.identity_meta.with_address(identity_id, jid.bare_jid.to_string()).count() > 0;
+    }
+
     public Gee.List<int32> get_trusted_devices(Account account, Jid jid) {
         Gee.List<int32> devices = new ArrayList<int32>();
         int identity_id = db.identity.get_id(account.id);

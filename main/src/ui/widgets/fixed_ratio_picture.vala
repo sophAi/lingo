@@ -67,7 +67,8 @@ class Dino.Ui.FixedRatioPicture : Gtk.Widget {
             minimum = min_height;
             natural = int.max(min_height, int.min(height, max_height));
         } else {
-            minimum = natural = int.max(min_height, int.min(height * for_size / width, height));
+            int scaled = (width > 0) ? (height * for_size / width) : height;
+            minimum = natural = int.max(min_height, int.min(scaled, height));
         }
     }
 

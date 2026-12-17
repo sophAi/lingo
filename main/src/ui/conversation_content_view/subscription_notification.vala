@@ -63,6 +63,10 @@ public class SubscriptionNotitication : Object {
     }
 
     private void show_pending_subscription_request() {
+        PresenceManager presence_manager = stream_interactor.get_module(PresenceManager.IDENTITY);
+        BlockingManager blocking_manager = stream_interactor.get_module(BlockingManager.IDENTITY);
+        SubscriptionRequest? req = presence_manager.get_subscription_request(conversation.account, conversation.counterpart);
+
         Box box = new Box(Orientation.HORIZONTAL, 5);
         Button accept_button = new Button.with_label(_("Accept"));
         Button deny_button = new Button.with_label(_("Deny"));
@@ -77,9 +81,38 @@ public class SubscriptionNotitication : Object {
             ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
             conversation_view.remove_notification(box);
         });
-        box.append(new Label(_("This contact would like to add you to their contact list")) { margin_end=10 });
+
+        string prompt_text = (req != null && req.message != null && req.message.length > 0)
+            ? _("This contact would like to add you to their contact list: \"%s\"").printf(req.message)
+            : _("This contact would like to add you to their contact list");
+        box.append(new Label(prompt_text) { margin_end=10, wrap=true });
         box.append(accept_button);
         box.append(deny_button);
+
+        if (blocking_manager != null && blocking_manager.is_supported(conversation.account)) {
+            Button block_button = new Button.with_label(_("Deny & Block"));
+            block_button.add_css_class("destructive-action");
+            block_button.clicked.connect(() => {
+                presence_manager.deny_and_block(conversation.account, conversation.counterpart);
+                ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
+                conversation_view.remove_notification(box);
+            });
+            box.append(block_button);
+        }
+
+        ulong changed_id = 0;
+        changed_id = presence_manager.subscription_requests_changed.connect(() => {
+            if (!presence_manager.exists_subscription_request(conversation.account, conversation.counterpart)) {
+                conversation_view.remove_notification(box);
+            }
+        });
+        box.unrealize.connect(() => {
+            if (changed_id != 0) {
+                presence_manager.disconnect(changed_id);
+                changed_id = 0;
+            }
+        });
+
         conversation_view.add_notification(box);
     }
 }

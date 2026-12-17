@@ -83,14 +83,106 @@ public class SearchPathGenerator {
         search_paths += SYSTEM_PLUGIN_DIR;
         return search_paths;
     }
+
+    public string? find_sound_file(string filename, string system_dir = "/usr/share/sounds/purple") {
+        string sys_candidate = Path.build_filename(system_dir, filename);
+        if (FileUtils.test(sys_candidate, FileTest.IS_REGULAR)) {
+            return sys_candidate;
+        }
+
+        string user_candidate = Path.build_filename(Environment.get_user_data_dir(), "dino", "sounds", "purple", filename);
+        if (FileUtils.test(user_candidate, FileTest.IS_REGULAR)) {
+            return user_candidate;
+        }
+
+        string? resolved_exec = this.exec_path;
+        if (resolved_exec != null && !resolved_exec.contains(Path.DIR_SEPARATOR_S)) {
+            resolved_exec = Environment.find_program_in_path(resolved_exec);
+        }
+        if (resolved_exec != null) {
+            string dirname = Path.get_dirname(resolved_exec);
+            string[] rel_candidates = {
+                Path.build_filename(dirname, "..", "..", "main", "data", "sounds", "purple", filename),
+                Path.build_filename(dirname, "..", "main", "data", "sounds", "purple", filename)
+            };
+            foreach (string cand in rel_candidates) {
+                if (FileUtils.test(cand, FileTest.IS_REGULAR)) {
+                    return cand;
+                }
+            }
+            if (Path.get_basename(dirname) == "bin") {
+                string prefix_cand = Path.build_filename(Path.get_dirname(dirname), "share", "dino", "sounds", "purple", filename);
+                if (FileUtils.test(prefix_cand, FileTest.IS_REGULAR)) {
+                    return prefix_cand;
+                }
+            }
+        }
+
+        string[] fallback_candidates = {
+            Path.build_filename("main", "data", "sounds", "purple", filename),
+            Path.build_filename("/usr", "local", "share", "dino", "sounds", "purple", filename),
+            Path.build_filename("/usr", "share", "dino", "sounds", "purple", filename)
+        };
+        foreach (string cand in fallback_candidates) {
+            if (FileUtils.test(cand, FileTest.IS_REGULAR)) {
+                return cand;
+            }
+        }
+        return null;
+    }
+}
+
+private static string? active_profile = null;
+
+public static string sanitize_profile_name(string raw) {
+    string trimmed = raw.strip();
+    if (trimmed.length == 0) {
+        return "default";
+    }
+    var sb = new StringBuilder.sized(trimmed.length);
+    for (int i = 0; i < trimmed.length; i++) {
+        char c = trimmed[i];
+        if (c.isalnum() || c == '_' || c == '-') {
+            sb.append_c(c);
+        } else {
+            sb.append_c('_');
+        }
+    }
+    return sb.str.length > 0 ? sb.str : "default";
+}
+
+public static void set_profile(string? profile) {
+    if (profile == null || profile.strip().length == 0) {
+        active_profile = null;
+    } else {
+        active_profile = sanitize_profile_name(profile);
+    }
+}
+
+public static string? get_profile() {
+    return active_profile;
+}
+
+public static string get_application_id() {
+    if (active_profile == null || active_profile.length == 0) {
+        return "im.dino.Dino";
+    }
+    return "im.dino.Dino.p_" + active_profile.replace("-", "_");
+}
+
+private static string get_profile_dir_name() {
+    if (active_profile == null || active_profile.length == 0) {
+        return "lingo";
+    }
+    return @"lingo-$active_profile";
 }
 
 public static string get_storage_dir() {
-    return Path.build_filename(Environment.get_user_data_dir(), "dino");
+    return Path.build_filename(Environment.get_user_data_dir(), get_profile_dir_name());
 }
 
 public static string get_cache_dir() {
-    return Path.build_filename(Environment.get_user_cache_dir(), "dino");
+    return Path.build_filename(Environment.get_user_cache_dir(), get_profile_dir_name());
 }
 
 [CCode (cname = "dino_gettext", cheader_filename = "dino_i18n.h")]

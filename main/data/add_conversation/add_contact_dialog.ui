@@ -97,6 +97,28 @@
                                 </layout>
                             </object>
                         </child>
+                        <child>
+                            <object class="GtkLabel">
+                                <property name="label" translatable="1">Verification message</property>
+                                <property name="xalign">1</property>
+                                <layout>
+                                    <property name="column">0</property>
+                                    <property name="row">3</property>
+                                </layout>
+                            </object>
+                        </child>
+                        <child>
+                            <object class="GtkEntry" id="message_entry">
+                                <property name="activates_default">1</property>
+                                <property name="hexpand">1</property>
+                                <property name="width_request">200</property>
+                                <property name="placeholder-text" translatable="1">Hello, please add me as a friend</property>
+                                <layout>
+                                    <property name="column">1</property>
+                                    <property name="row">3</property>
+                                </layout>
+                            </object>
+                        </child>
                     </object>
                 </child>
             </object>

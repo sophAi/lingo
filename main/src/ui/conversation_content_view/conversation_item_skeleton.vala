@@ -116,8 +116,29 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         }
     }
 
+    public void set_album_override_widget(Widget? album_widget) {
+        if (album_widget != null) {
+            if (content_widgets.has_key(2) && content_widgets[2] == album_widget) return;
+            set_widget(album_widget, Plugins.WidgetType.GTK4, 2);
+        } else if (this.widget != null) {
+            if (content_widgets.has_key(2) && content_widgets[2] == this.widget) return;
+            set_widget(this.widget, Plugins.WidgetType.GTK4, 2);
+        }
+    }
+
     private void update_margin() {
-        avatar_picture.visible = show_skeleton;
+        avatar_picture.visible = false;
+        main_grid.add_css_class("lingo-pidgin-inline");
+
+        if (item is MessageMetaItem) {
+            name_label.visible = false;
+            time_label.visible = false;
+            encryption_image.visible = false;
+            received_image.visible = false;
+            main_grid.remove_css_class("has-skeleton");
+            return;
+        }
+
         name_label.visible = show_skeleton;
         time_label.visible = show_skeleton;
         encryption_image.visible = show_skeleton;

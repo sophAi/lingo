@@ -71,14 +71,18 @@ public class FileDefaultWidget : Box {
             case FileTransfer.State.IN_PROGRESS:
                 if (direction == FileTransfer.DIRECTION_RECEIVED) {
                     if (size > 0) {
-                        int64 progress = transferred_bytes * 100 / size;
-                        mime_label.label = _("Downloading %s… (%u%%)").printf(get_size_string(size), progress);
+                        int64 progress = (transferred_bytes * 100 / size).clamp(0, 100);
+                        mime_label.label = _("Downloading %s… (%u%%)").printf(get_size_string(size), (uint) progress);
                     } else {
                         mime_label.label = _("Downloading %s…").printf(get_size_string(size));
                     }
                 } else {
-                    int64 progress = transferred_bytes * 100 / size;
-                    mime_label.label = _("Uploading %s… (%u%%)").printf(get_size_string(size), progress);
+                    if (size > 0) {
+                        int64 progress = (transferred_bytes * 100 / size).clamp(0, 100);
+                        mime_label.label = _("Uploading %s… (%u%%)").printf(get_size_string(size), (uint) progress);
+                    } else {
+                        mime_label.label = _("Uploading %s…").printf(get_size_string(size));
+                    }
                 }
                 spinner.start();
                 image_stack.set_visible_child_name("spinner");
@@ -151,7 +155,9 @@ public class FileDefaultWidget : Box {
     }
 
     public static string get_size_string(int64 size) {
-        if (size < 1024) {
+        if (size < 0) {
+            return "0 B";
+        } else if (size < 1024) {
             return @"$(size) B";
         } else if (size < 1000 * 1000) {
             return @"$(size / 1000) kB";

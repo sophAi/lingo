@@ -1,0 +1,90 @@
+using Qlite;
+
+namespace Qlite.Test {
+
+class SampleDb : Qlite.Database {
+    private const int VERSION = 1;
+
+    public class NoteTable : Table {
+        public Column<int> id = new Column.Integer("id") { primary_key = true, auto_increment = true };
+        public Column<string> body = new Column.Text("body") { not_null = true };
+
+        internal NoteTable(SampleDb db) {
+            base(db, "notes");
+            init({id, body});
+        }
+    }
+
+    public NoteTable notes { get; private set; }
+
+    public SampleDb(string filename) {
+        base(filename, VERSION);
+        notes = new NoteTable(this);
+        init({notes});
+    }
+}
+
+private void assert_not_plaintext_header(string db_path) {
+    FileStream? fs = FileStream.open(db_path, "rb");
+    assert(fs != null);
+    uint8[] buf = new uint8[16];
+    size_t n = fs.read(buf);
+    assert(n == 16);
+
+    const string MAGIC = "SQLite format 3";
+    bool matches_sqlite_header = (buf[15] == 0);
+    if (matches_sqlite_header) {
+        for (int i = 0; i < 15; i++) {
+            if (buf[i] != (uint8) MAGIC[i]) {
+                matches_sqlite_header = false;
+                break;
+            }
+        }
+    }
+    assert(!matches_sqlite_header);
+}
+
+private void test_sqlcipher_roundtrip() {
+    string tmp_dir = DirUtils.make_tmp("qlite-sqlcipher-XXXXXX");
+    string db_path = Path.build_filename(tmp_dir, "test.db");
+    string right_key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    Environment.set_variable("LINGO_DB_KEY", right_key, true);
+    KeyProvider.clear_cache();
+
+    {
+        var db = new SampleDb(db_path);
+        db.notes.insert().value(db.notes.body, "hello encrypted lingo").perform();
+    }
+
+    assert_not_plaintext_header(db_path);
+
+    // Reopen with same key and verify persisted row
+    {
+        var db2 = new SampleDb(db_path);
+        string? body = db2.notes.select({db2.notes.body}).single().row()[db2.notes.body];
+        assert(body == "hello encrypted lingo");
+    }
+
+    // Verify opening with wrong key directly via SQLCipher fails
+    Sqlite.Database raw_db;
+    int ec = Sqlite.Database.open_v2(db_path, out raw_db, Sqlite.OPEN_READWRITE);
+    assert(ec == Sqlite.OK);
+    assert(raw_db.exec("PRAGMA key = \"x'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'\";") == Sqlite.OK);
+    assert(raw_db.exec("PRAGMA cipher_compatibility = 4;") == Sqlite.OK);
+    assert(raw_db.exec("SELECT count(*) FROM sqlite_master;") != Sqlite.OK);
+
+    // Clean up
+    FileUtils.unlink(db_path);
+    DirUtils.remove(tmp_dir);
+    Environment.unset_variable("LINGO_DB_KEY");
+    KeyProvider.clear_cache();
+}
+
+public static int main(string[] args) {
+    GLib.Test.init(ref args);
+    GLib.Test.add_func("/qlite/sqlcipher_roundtrip", test_sqlcipher_roundtrip);
+    return GLib.Test.run();
+}
+
+}
