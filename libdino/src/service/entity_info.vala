@@ -231,7 +231,7 @@ public class EntityInfo : StreamInteractionModule, Object {
             store_features(computed_hash, info_result.features);
             store_identities(computed_hash, info_result.identities);
         } else {
-            warning("Claimed entity caps hash from %s doesn't match computed one", jid.to_string());
+            debug("Claimed entity caps hash from %s doesn't match computed one", jid.to_string());
         }
         jid_features[jid] = info_result.features;
         jid_identity[jid] = info_result.identities;

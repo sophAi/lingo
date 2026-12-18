@@ -26,7 +26,7 @@ public interface EncryptionListEntry : Object {
     public abstract Entities.Encryption encryption { get; }
     public abstract string name { get; }
 
-    public abstract void encryption_activated(Entities.Conversation conversation, Plugins.SetInputFieldStatus callback);
+    public abstract void encryption_activated(Entities.Conversation conversation, owned Plugins.SetInputFieldStatus callback);
     public abstract Object? get_encryption_icon(Entities.Conversation conversation, ContentItem content_item);
     public abstract string? get_encryption_icon_name(Entities.Conversation conversation, ContentItem content_item);
 

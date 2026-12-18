@@ -111,6 +111,7 @@ public class ChatInputController : Object {
 
         Application app = GLib.Application.get_default() as Application;
         var encryption_entry = app.plugin_registry.encryption_list_entries[encryption];
+        if (encryption_entry == null || conversation == null) return;
         Conversation? target_conv = this.conversation;
         encryption_entry.encryption_activated(conversation, (status) => {
             if (this.conversation != null && target_conv != null && this.conversation.equals(target_conv)) {

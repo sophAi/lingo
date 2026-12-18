@@ -40,11 +40,11 @@ public class EncryptionListEntry : Plugins.EncryptionListEntry, Object {
         return null;
     }
 
-    public void encryption_activated(Entities.Conversation conversation, Plugins.SetInputFieldStatus input_status_callback) {
-        encryption_activated_async.begin(conversation, input_status_callback);
+    public void encryption_activated(Entities.Conversation conversation, owned Plugins.SetInputFieldStatus input_status_callback) {
+        encryption_activated_async.begin(conversation, (owned) input_status_callback);
     }
 
-    public async void encryption_activated_async(Entities.Conversation conversation, Plugins.SetInputFieldStatus input_status_callback) {
+    public async void encryption_activated_async(Entities.Conversation conversation, owned Plugins.SetInputFieldStatus input_status_callback) {
         if (conversation.type_ == Conversation.Type.GROUPCHAT_PM) {
             input_status_callback(new Plugins.InputFieldStatus("Can't use encryption in a groupchat private message.", Plugins.InputFieldStatus.MessageType.ERROR, Plugins.InputFieldStatus.InputState.NO_SEND));
             return;
