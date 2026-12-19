@@ -10,6 +10,8 @@ public class EncryptionButton {
     public signal void encryption_changed(Encryption encryption);
 
     private MenuButton menu_button;
+    private Image? icon_image;
+    private Label? text_label;
     private Conversation? conversation;
     private string? current_icon;
     private StreamInteractor stream_interactor;
@@ -17,9 +19,11 @@ public class EncryptionButton {
     private bool updating_from_action = false;
     ulong conversation_encryption_handler_id = -1;
 
-    public EncryptionButton(StreamInteractor stream_interactor, MenuButton menu_button) {
+    public EncryptionButton(StreamInteractor stream_interactor, MenuButton menu_button, Image? icon_image = null, Label? text_label = null) {
         this.stream_interactor = stream_interactor;
         this.menu_button = menu_button;
+        this.icon_image = icon_image;
+        this.text_label = text_label;
 
         // Build menu model including "Unencrypted" and all registered encryption entries
         Menu menu_model = new Menu();
@@ -80,13 +84,25 @@ public class EncryptionButton {
 
     private void set_icon(string icon) {
         if (icon != current_icon) {
-            menu_button.set_icon_name(icon);
+            if (icon_image != null) {
+                icon_image.set_from_icon_name(icon);
+            } else {
+                menu_button.set_icon_name(icon);
+            }
             current_icon = icon;
         }
     }
 
     private void update_encryption_menu_icon() {
         set_icon(conversation.encryption == Encryption.NONE ? "changes-allow-symbolic" : "changes-prevent-symbolic");
+        if (text_label != null) {
+            switch (conversation.encryption) {
+                case Encryption.OMEMO: text_label.label = "OMEMO"; break;
+                case Encryption.PGP: text_label.label = "PGP"; break;
+                case Encryption.NONE: text_label.label = "明文"; break;
+                default: text_label.label = "加密"; break;
+            }
+        }
     }
 
     private void update_visibility() {

@@ -48,4 +48,35 @@ namespace Dino.Ui {
         }
         return action;
     }
+
+    public Plugins.MessageAction? get_retract_action(ContentItem content_item, Conversation conversation, StreamInteractor stream_interactor) {
+        MessageRetraction? retraction = stream_interactor.get_module(MessageRetraction.IDENTITY);
+        if (retraction == null || !retraction.can_retract(conversation, content_item)) {
+            return null;
+        }
+
+        Plugins.MessageAction action = new Plugins.MessageAction();
+        action.name = "retract";
+        action.icon_name = "edit-undo-symbolic";
+        action.tooltip = (content_item is FileItem) ? "收回檔案" : "收回訊息";
+        action.callback = () => {
+            Gtk.Window? parent = (GLib.Application.get_default() as Gtk.Application)?.active_window;
+            string heading = (content_item is FileItem) ? "確定要收回這個檔案？" : "確定要收回這則訊息？";
+            string body = "收回後將從本機對話紀錄與 XHTML 記錄中移除，並通知對方客戶端（若對方支援 XEP-0424）一併收回。";
+
+            var dialog = new Adw.MessageDialog(parent, heading, body);
+            dialog.add_response("cancel", "取消");
+            dialog.add_response("retract", "收回");
+            dialog.set_response_appearance("retract", Adw.ResponseAppearance.DESTRUCTIVE);
+            dialog.set_default_response("cancel");
+            dialog.set_close_response("cancel");
+            dialog.response.connect((resp) => {
+                if (resp == "retract") {
+                    retraction.retract_item(conversation, content_item);
+                }
+            });
+            dialog.present();
+        };
+        return action;
+    }
 }

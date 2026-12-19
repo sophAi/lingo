@@ -54,9 +54,18 @@ public class ConversationTitlebar : Object {
         header_bar.set_title_widget(titles_box);
     }
 
+    public void set_presence_show(string? show) {
+        LingoTheme.apply_presence_icon(status_image, show, 16);
+        status_image.visible = true;
+    }
+
     public void set_presence_icon(string? icon_name) {
         if (icon_name != null && icon_name.length > 0) {
-            status_image.icon_name = icon_name;
+            if (icon_name == "dino-status-chat") {
+                LingoTheme.apply_pidgin_icon(status_image, "status", "chat", icon_name, 16);
+            } else {
+                status_image.set_from_icon_name(icon_name);
+            }
             status_image.visible = true;
         } else {
             status_image.visible = false;

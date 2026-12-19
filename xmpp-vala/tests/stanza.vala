@@ -11,6 +11,7 @@ class StanzaTest : Gee.TestCase {
         add_test("presence_subscribe_status", test_presence_subscribe_status);
         add_test("attention_stanza", test_attention_stanza);
         add_test("vcard_publish_iq", test_vcard_publish_iq);
+        add_test("retraction_stanza", test_retraction_stanza);
     }
 
     private async void test_node_one(Gee.TestFinishedCallback cb) {
@@ -186,6 +187,41 @@ class StanzaTest : Gee.TestCase {
         fail_if(photo == null);
         fail_if_not_eq_str(photo.get_deep_string_content("TYPE"), "image/png");
         fail_if_not_eq_str(photo.get_deep_string_content("BINVAL"), Base64.encode(dummy_png));
+    }
+
+    private void test_retraction_stanza() {
+        try {
+            var to = new Jid("bob@chatterboxtown.us");
+            var msg = Xmpp.Xep.MessageRetraction.Module.build_retraction_stanza(to, MessageStanza.TYPE_CHAT, "origin-123");
+            fail_if_not_eq_str(msg.type_, MessageStanza.TYPE_CHAT);
+            fail_if_not_eq_str(msg.body, Xmpp.Xep.MessageRetraction.FALLBACK_BODY);
+            fail_if_not_eq_str(Xmpp.Xep.MessageRetraction.Module.extract_retract_id(msg), "origin-123");
+
+            var retract_node = msg.stanza.get_subnode("retract", Xmpp.Xep.MessageRetraction.NS_URI);
+            fail_if(retract_node == null);
+            fail_if_not_eq_str(retract_node.get_attribute("id"), "origin-123");
+
+            var fallbacks = Xmpp.Xep.FallbackIndication.get_fallbacks(msg);
+            fail_if_not_eq_int(fallbacks.size, 1);
+            fail_if_not_eq_str(fallbacks[0].ns_uri, Xmpp.Xep.MessageRetraction.NS_URI);
+            fail_if_not(msg.stanza.get_subnode(Xmpp.Xep.MessageProcessingHints.HINT_STORE, "urn:xmpp:hints") != null);
+
+            // Legacy XEP-0424 v0 fasten format
+            var legacy = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT };
+            legacy.stanza.put_node(
+                new StanzaNode.build("apply-to", Xmpp.Xep.MessageRetraction.FASTEN_NS_URI)
+                    .add_self_xmlns()
+                    .put_attribute("id", "legacy-456")
+                    .put_node(new StanzaNode.build("retract", Xmpp.Xep.MessageRetraction.LEGACY_NS_URI).add_self_xmlns())
+            );
+            fail_if_not_eq_str(Xmpp.Xep.MessageRetraction.Module.extract_retract_id(legacy), "legacy-456");
+
+            // Normal chat message without retract node
+            var normal = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT, body = "hello" };
+            fail_if(Xmpp.Xep.MessageRetraction.Module.extract_retract_id(normal) != null);
+        } catch (InvalidJidError e) {
+            fail_if_reached("Unexpected InvalidJidError");
+        }
     }
 
 }

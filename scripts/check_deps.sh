@@ -33,6 +33,7 @@ PC_MODULES=(
 OPTIONAL_PC_MODULES=(
   "webrtc-audio-processing >= 0.2"
   "libcanberra"
+  "x11"
 )
 
 APT_PACKAGES=(
@@ -63,6 +64,7 @@ APT_PACKAGES=(
   libsqlcipher-dev
   sqlcipher
   libsecret-1-dev
+  libx11-dev
 )
 
 missing_count=0

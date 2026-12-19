@@ -19,6 +19,9 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     [GtkChild] private unowned Box notifications;
     [GtkChild] private unowned Box main;
     [GtkChild] private unowned Widget main_wrap_box;
+    [GtkChild] private unowned Box history_limit_box;
+    [GtkChild] private unowned Label history_limit_label;
+    [GtkChild] private unowned Button load_older_history_button;
 
     private HashMap<string, Widget> action_buttons = new HashMap<string, Widget>();
     private Gee.List<Dino.Plugins.MessageAction>? message_actions = null;
@@ -35,6 +38,12 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private SubscriptionNotitication subscription_notification;
     private MaintenanceManager? maintenance_mgr = null;
     private ulong maintenance_cleaned_id = 0;
+    private ulong maintenance_restored_id = 0;
+    private MessageRetraction? retraction_mgr = null;
+    private ulong item_retracted_id = 0;
+    private Dino.Entities.Settings? app_settings = null;
+    private ulong display_days_notify_id = 0;
+    private bool show_older_history_override = false;
 
     private double? was_value;
     private double? was_upper;
@@ -75,6 +84,25 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         reaction_button.popover = chooser;
         action_buttons["reaction"] = reaction_button;
         message_menu_box.append(reaction_button);
+
+        var retract_button = new Button() { name="retract" };
+        retract_button.clicked.connect((button) => {
+            on_action_button_clicked(button, null);
+        });
+        action_buttons["retract"] = retract_button;
+        message_menu_box.append(retract_button);
+
+        load_older_history_button.clicked.connect(() => {
+            show_older_history_override = true;
+            history_limit_box.visible = false;
+            if (content_items.size == 0) {
+                if (conversation != null) {
+                    display_latest();
+                }
+            } else {
+                load_earlier_messages();
+            }
+        });
     }
 
     public ConversationView init(StreamInteractor stream_interactor) {
@@ -97,6 +125,15 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         maintenance_mgr = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         if (maintenance_mgr != null) {
             maintenance_cleaned_id = maintenance_mgr.history_cleaned.connect(on_history_cleaned);
+            maintenance_restored_id = maintenance_mgr.history_restored.connect(on_history_restored);
+        }
+        retraction_mgr = stream_interactor.get_module(MessageRetraction.IDENTITY);
+        if (retraction_mgr != null) {
+            item_retracted_id = retraction_mgr.item_retracted.connect(on_item_retracted);
+        }
+        app_settings = app.settings;
+        if (app_settings != null) {
+            display_days_notify_id = app_settings.notify["chatbox-display-days"].connect(on_chatbox_display_days_changed);
         }
 
         // Rather than connecting to the leave event of the main_event_box directly,
@@ -132,11 +169,118 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             maintenance_mgr.disconnect(maintenance_cleaned_id);
             maintenance_cleaned_id = 0;
         }
+        if (maintenance_mgr != null && maintenance_restored_id != 0) {
+            maintenance_mgr.disconnect(maintenance_restored_id);
+            maintenance_restored_id = 0;
+        }
+        if (retraction_mgr != null && item_retracted_id != 0) {
+            retraction_mgr.disconnect(item_retracted_id);
+            item_retracted_id = 0;
+        }
+        if (app_settings != null && display_days_notify_id != 0) {
+            app_settings.disconnect(display_days_notify_id);
+            display_days_notify_id = 0;
+        }
+    }
+
+    private DateTime? get_active_history_cutoff() {
+        if (show_older_history_override || app_settings == null) return null;
+        int days = app_settings.chatbox_display_days.clamp(0, 3650);
+        if (days <= 0) return null;
+        DateTime now_local = new DateTime.now_local();
+        DateTime today_start = new DateTime.local(now_local.get_year(), now_local.get_month(), now_local.get_day_of_month(), 0, 0, 0);
+        return today_start.add_days(-days).to_utc();
+    }
+
+    private void update_history_limit_banner() {
+        if (conversation == null || app_settings == null) {
+            history_limit_box.visible = false;
+            return;
+        }
+        DateTime? cutoff = get_active_history_cutoff();
+        if (cutoff == null) {
+            history_limit_box.visible = false;
+            return;
+        }
+        bool has_older = stream_interactor.get_module(ContentItemStore.IDENTITY).has_items_before(conversation, cutoff);
+        if (!has_older) {
+            history_limit_box.visible = false;
+            return;
+        }
+        int days = app_settings.chatbox_display_days.clamp(1, 3650);
+        history_limit_label.label = (content_items.size == 0)
+            ? @"最近 $days 天內沒有對話"
+            : @"僅顯示最近 $days 天內的對話";
+        history_limit_box.visible = true;
+    }
+
+    private void on_chatbox_display_days_changed() {
+        if (this.conversation == null) return;
+        Conversation active_conv = this.conversation;
+        show_older_history_override = false;
+        clear();
+        initialize_for_conversation_(active_conv);
+        display_latest();
+        at_current_content = true;
+    }
+
+    private void on_item_retracted(Conversation retracted_conv, int content_item_id, string? log_entry_key, DateTime? item_time, string? file_name) {
+        if (this.conversation == null || !this.conversation.equals(retracted_conv)) return;
+
+        ContentMetaItem? target = null;
+        foreach (ContentMetaItem ci in content_items) {
+            if (ci.content_item.id == content_item_id) {
+                target = ci;
+                break;
+            }
+        }
+        if (target == null) return;
+
+        remove_item(target);
+        cleanup_orphaned_date_separators();
+        update_history_limit_banner();
+    }
+
+    private void cleanup_orphaned_date_separators() {
+        var remaining_dates = new Gee.HashSet<string>();
+        DateTime? earliest_date = null;
+        foreach (ContentMetaItem ci in content_items) {
+            if (ci.time == null) continue;
+            DateTime local = ci.time.to_local();
+            DateTime day = new DateTime.local(local.get_year(), local.get_month(), local.get_day_of_month(), 0, 0, 0);
+            remaining_dates.add(local.format("%Y-%m-%d"));
+            if (earliest_date == null || day.compare(earliest_date) < 0) {
+                earliest_date = day;
+            }
+        }
+        string? earliest_key = earliest_date != null ? earliest_date.format("%Y-%m-%d") : null;
+
+        var orphans = new ArrayList<Plugins.MetaConversationItem>();
+        foreach (Plugins.MetaConversationItem item in meta_items) {
+            MetaDateItem? date_item = item as MetaDateItem;
+            if (date_item == null || date_item.time == null) continue;
+            string date_key = date_item.time.to_local().format("%Y-%m-%d");
+            if (!remaining_dates.contains(date_key) || (earliest_key != null && date_key == earliest_key)) {
+                orphans.add(date_item);
+            }
+        }
+        foreach (Plugins.MetaConversationItem orphan in orphans) {
+            remove_item(orphan);
+        }
     }
 
     private void on_history_cleaned(Conversation? cleaned_conv, CleanupStats stats) {
         if (this.conversation == null) return;
         if (cleaned_conv != null && !this.conversation.equals(cleaned_conv)) return;
+        Conversation active_conv = this.conversation;
+        clear();
+        initialize_for_conversation_(active_conv);
+        display_latest();
+        at_current_content = true;
+    }
+
+    private void on_history_restored(RestoreStats stats) {
+        if (this.conversation == null) return;
         Conversation active_conv = this.conversation;
         clear();
         initialize_for_conversation_(active_conv);
@@ -256,6 +400,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
 
             // Configure as many buttons as we need with the actions for the current meta item
             foreach (var message_action in current_message_actions) {
+                if (!action_buttons.has_key(message_action.name)) continue;
                 Widget button_widget = action_buttons[message_action.name];
                 button_widget.visible = true;
                 if (message_action.name == "reaction") {
@@ -343,7 +488,12 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         }
         clear();
         initialize_for_conversation_(conversation);
-        Gee.List<ContentMetaItem> before_items = content_populator.populate_before(conversation, content_item, 40);
+        DateTime? cutoff = get_active_history_cutoff();
+        if (cutoff != null && content_item.time.compare(cutoff) < 0) {
+            show_older_history_override = true;
+        }
+        DateTime? active_cutoff = get_active_history_cutoff();
+        Gee.List<ContentMetaItem> before_items = content_populator.populate_before(conversation, content_item, 40, active_cutoff);
         foreach (ContentMetaItem item in before_items) {
             do_insert_item(item);
         }
@@ -352,7 +502,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         content_items.add(meta_item);
         meta_items.add(meta_item);
 
-        Gee.List<ContentMetaItem> after_items = content_populator.populate_after(conversation, content_item, 40);
+        Gee.List<ContentMetaItem> after_items = content_populator.populate_after(conversation, content_item, 40, active_cutoff);
         foreach (ContentMetaItem item in after_items) {
             do_insert_item(item);
         }
@@ -387,6 +537,8 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         // Clear data structures
         clear_notifications();
         this.conversation = conversation;
+        show_older_history_override = false;
+        history_limit_box.visible = false;
 
         // Init for new conversation
         foreach (Plugins.ConversationItemPopulator populator in app.plugin_registry.conversation_addition_populators) {
@@ -397,7 +549,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     }
 
     private void display_latest() {
-        Gee.List<ContentMetaItem> items = content_populator.populate_latest(conversation, 40);
+        Gee.List<ContentMetaItem> items = content_populator.populate_latest(conversation, 40, get_active_history_cutoff());
         foreach (ContentMetaItem item in items) {
             do_insert_item(item);
         }
@@ -406,13 +558,17 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         foreach (Plugins.NotificationPopulator populator in app.plugin_registry.notification_populators) {
             populator.init(conversation, this, Plugins.WidgetType.GTK4);
         }
+        update_history_limit_banner();
         Idle.add(() => { on_value_notify(); return false; });
     }
 
     public void insert_item(Plugins.MetaConversationItem item) {
         if (meta_items.size > 0) {
             bool after_last = meta_items.last().time.compare(item.time) <= 0;
-            bool within_range = meta_items.last().time.compare(item.time) > 0 && meta_items.first().time.compare(item.time) < 0;
+            bool within_range = compare_meta_items(meta_items.last(), item) > 0 && compare_meta_items(meta_items.first(), item) < 0;
+            if (item is MetaDateItem) {
+                within_range = compare_meta_items(meta_items.last(), item) >= 0 && compare_meta_items(meta_items.first(), item) <= 0;
+            }
             bool accept = within_range || (at_current_content && after_last);
             if (!accept) {
                 return;
@@ -439,7 +595,18 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         if (item is FileMetaItem && album_widgets.has_key((FileMetaItem) item)) {
             album_widgets.unset((FileMetaItem) item);
         }
+        Plugins.MetaConversationItem? lower_item = meta_items.lower(item);
+        Plugins.MetaConversationItem? upper_item = meta_items.higher(item);
+
         ConversationItemSkeleton? skeleton = item_item_skeletons[item];
+        if (current_meta_item == item || (skeleton != null && currently_highlighted == skeleton.get_widget())) {
+            if (currently_highlighted != null) {
+                currently_highlighted.remove_css_class("highlight");
+                currently_highlighted = null;
+            }
+            current_meta_item = null;
+            message_menu_box.visible = false;
+        }
         if (skeleton != null) {
             main.remove(skeleton.get_widget());
             widgets.unset(item);
@@ -451,6 +618,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             }
             meta_items.remove(item);
             skeleton.dispose();
+        }
+
+        if (upper_item != null && item_item_skeletons.has_key(upper_item)) {
+            item_item_skeletons[upper_item].show_skeleton = (lower_item == null || !can_merge(upper_item, lower_item));
         }
 
         removed_item(item);
@@ -579,9 +750,12 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         was_value = scrolled.vadjustment.value;
         if (!reloading_mutex.trylock()) return;
         if (content_items.size > 0) {
-            Gee.List<ContentMetaItem> items = content_populator.populate_before(conversation, ((ContentMetaItem) content_items.first()).content_item, 20);
+            Gee.List<ContentMetaItem> items = content_populator.populate_before(conversation, ((ContentMetaItem) content_items.first()).content_item, 20, get_active_history_cutoff());
             foreach (ContentMetaItem item in items) {
                 do_insert_item(item);
+            }
+            if (items.size == 0) {
+                reloading_mutex.unlock();
             }
         } else {
             reloading_mutex.unlock();
@@ -591,9 +765,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private void load_later_messages() {
         if (!reloading_mutex.trylock()) return;
         if (content_items.size > 0 && !at_current_content) {
-            Gee.List<ContentMetaItem> items = content_populator.populate_after(conversation, ((ContentMetaItem) content_items.last()).content_item, 20);
+            Gee.List<ContentMetaItem> items = content_populator.populate_after(conversation, ((ContentMetaItem) content_items.last()).content_item, 20, get_active_history_cutoff());
             if (items.size == 0) {
                 at_current_content = true;
+                reloading_mutex.unlock();
             }
             foreach (ContentMetaItem item in items) {
                 do_insert_item(item);

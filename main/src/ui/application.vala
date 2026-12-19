@@ -16,7 +16,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     public BuddyListWindow buddy_list_window;
     public MainWindowController controller;
     public TrayIconManager? tray_icon_manager = null;
+    public GlobalHotkeyManager? hotkey_manager = null;
+    public CustomPopupNotifier? custom_notifier = null;
     private FriendRequestsDialog? friend_requests_dialog = null;
+    private CssProvider? classic_theme_css_provider = null;
     private CssProvider? font_css_provider = null;
     private bool window_translucent = false;
 
@@ -36,7 +39,11 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     };
 
     public Application() throws Error {
-        Object(application_id: Dino.get_application_id(), flags: ApplicationFlags.HANDLES_OPEN);
+        Object(
+            application_id: Dino.get_application_id(),
+            resource_base_path: "/im/dino/Dino",
+            flags: ApplicationFlags.HANDLES_OPEN
+        );
         init();
         Environment.set_application_name("Lingo");
         Window.set_default_icon_name(get_app_icon_name());
@@ -50,19 +57,27 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 Process.exit(0);
             }
 
+            Gdk.Display? default_display = Gdk.Display.get_default();
+            if (default_display != null) {
+                IconTheme.get_for_display(default_display).add_resource_path("/im/dino/Dino/icons");
+            }
+
             NotificationEvents notification_events = stream_interactor.get_module(NotificationEvents.IDENTITY);
+            custom_notifier = new CustomPopupNotifier(stream_interactor);
+            notification_events.register_notification_provider.begin(custom_notifier);
             get_notifications_dbus.begin((_, res) => {
                 // It might take a bit to get the interface. NotificationEvents will queue any notifications in the meantime.
                 try {
                     DBusNotifications? dbus_notifications = get_notifications_dbus.end(res);
                     if (dbus_notifications != null) {
                         FreeDesktopNotifier free_desktop_notifier = new FreeDesktopNotifier(stream_interactor, dbus_notifications);
-                        notification_events.register_notification_provider.begin(free_desktop_notifier);
+                        custom_notifier.set_fallback_notifier(free_desktop_notifier);
                     } else {
-                        notification_events.register_notification_provider.begin(new GNotificationsNotifier(stream_interactor));
+                        custom_notifier.set_fallback_notifier(new GNotificationsNotifier(stream_interactor));
                     }
                 } catch (Error e) {
                     debug("Failed accessing fdo notification server: %s", e.message);
+                    custom_notifier.set_fallback_notifier(new GNotificationsNotifier(stream_interactor));
                 }
             });
 
@@ -85,6 +100,12 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
 
         shutdown.connect(() => {
+            if (custom_notifier != null) {
+                custom_notifier.dispose_popup();
+            }
+            if (hotkey_manager != null) {
+                hotkey_manager.dispose_all();
+            }
             if (tray_icon_manager != null) {
                 tray_icon_manager.disable();
             }
@@ -114,15 +135,24 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     return false;
                 });
                 tray_icon_manager = new TrayIconManager(this, stream_interactor);
+                hotkey_manager = new GlobalHotkeyManager();
+                settings.notify["hotkey-chatbox"].connect(() => apply_global_hotkeys());
+                settings.notify["hotkey-buddy-list"].connect(() => apply_global_hotkeys());
+                apply_global_hotkeys();
+                classic_theme_css_provider = new CssProvider();
                 font_css_provider = new CssProvider();
                 var display = Gdk.Display.get_default();
                 if (display != null) {
+                    StyleContext.add_provider_for_display(display, classic_theme_css_provider, STYLE_PROVIDER_PRIORITY_USER);
                     StyleContext.add_provider_for_display(display, font_css_provider, STYLE_PROVIDER_PRIORITY_USER);
                 }
+                settings.notify["ui-classic-3d"].connect(() => apply_classic_theme());
                 settings.notify["buddy-list-font-family"].connect(() => apply_font_css());
                 settings.notify["buddy-list-font-size"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-family"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-size"].connect(() => apply_font_css());
+                settings.notify["chatbox-message-spacing"].connect(() => apply_font_css());
+                apply_classic_theme();
                 apply_font_css();
                 stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conversation, from, body) => {
                     controller.select_conversation(conversation);
@@ -316,6 +346,20 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             call_state.reject();
         });
         add_action(deny_call_action);
+
+        SimpleAction hide_offline_action = new SimpleAction.stateful(
+            "hide_offline_buddies",
+            null,
+            new Variant.boolean(settings.hide_offline_buddies)
+        );
+        hide_offline_action.activate.connect(() => {
+            settings.hide_offline_buddies = !settings.hide_offline_buddies;
+            hide_offline_action.set_state(new Variant.boolean(settings.hide_offline_buddies));
+        });
+        settings.notify["hide-offline-buddies"].connect(() => {
+            hide_offline_action.set_state(new Variant.boolean(settings.hide_offline_buddies));
+        });
+        add_action(hide_offline_action);
     }
 
     private void show_friend_requests_dialog() {
@@ -325,6 +369,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             if (parent_win != null) {
                 friend_requests_dialog.set_transient_for(parent_win);
             }
+            LingoTheme.apply_window_class(friend_requests_dialog);
             friend_requests_dialog.close_request.connect(() => {
                 friend_requests_dialog = null;
                 return false;
@@ -335,6 +380,20 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
     private static string escape_css_string(string s) {
         return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private void apply_classic_theme() {
+        if (classic_theme_css_provider == null) return;
+        if (settings.ui_classic_3d) {
+            classic_theme_css_provider.load_from_resource("/im/dino/Dino/classic-3d.css");
+        } else {
+            classic_theme_css_provider.load_from_string("");
+        }
+        if (buddy_list_window != null) LingoTheme.apply_window_class(buddy_list_window);
+        if (window != null) LingoTheme.apply_window_class(window);
+        foreach (Gtk.Window w in this.get_windows()) {
+            LingoTheme.apply_window_class(w);
+        }
     }
 
     private void apply_font_css() {
@@ -375,6 +434,9 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             css.append("}\n");
         }
 
+        int spacing = settings.chatbox_message_spacing.clamp(0, 24);
+        css.append_printf(".lingo-chat-window .message-box.lingo-pidgin-inline {\n    margin-top: %dpx;\n    margin-bottom: %dpx;\n}\n", spacing, spacing);
+
         font_css_provider.load_from_string(css.str);
     }
 
@@ -386,10 +448,37 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         return "im.dino.Dino";
     }
 
-    public void toggle_buddy_list_window() {
+    private void apply_global_hotkeys() {
+        if (hotkey_manager == null) return;
+        hotkey_manager.bind("chatbox", settings.hotkey_chatbox, (ts) => {
+            toggle_chatbox_window(ts);
+        });
+        hotkey_manager.bind("buddy_list", settings.hotkey_buddy_list, (ts) => {
+            toggle_buddy_list_window(ts);
+        });
+    }
+
+    public void toggle_chatbox_window(uint32 timestamp = 0) {
+        if (window == null) return;
+        if (!window.visible || !window.is_active) {
+            if (timestamp > 0) {
+                window.present_with_time(timestamp);
+            } else {
+                window.present();
+            }
+        } else {
+            window.set_visible(false);
+        }
+    }
+
+    public void toggle_buddy_list_window(uint32 timestamp = 0) {
         if (buddy_list_window == null) return;
         if (!buddy_list_window.visible || !buddy_list_window.is_active) {
-            buddy_list_window.present();
+            if (timestamp > 0) {
+                buddy_list_window.present_with_time(timestamp);
+            } else {
+                buddy_list_window.present();
+            }
         } else {
             buddy_list_window.set_visible(false);
         }
@@ -406,6 +495,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
     public void show_accounts_preferences_window() {
         Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        LingoTheme.apply_window_class(dialog);
         dialog.model.populate(db, stream_interactor);
         dialog.set_visible_page_name("accounts");
         dialog.present();
@@ -413,6 +503,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
     public void show_general_preferences_window() {
         Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        LingoTheme.apply_window_class(dialog);
         dialog.model.populate(db, stream_interactor);
         dialog.set_visible_page_name("general");
         dialog.present();
@@ -420,12 +511,14 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
     private void show_preferences_window() {
         Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        LingoTheme.apply_window_class(dialog);
         dialog.model.populate(db, stream_interactor);
         dialog.present();
     }
 
     private void show_preferences_account_window(Account account) {
         Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
+        LingoTheme.apply_window_class(dialog);
         dialog.model.populate(db, stream_interactor);
         dialog.accounts_page.account_chosen(account);
         dialog.present();

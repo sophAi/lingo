@@ -111,7 +111,11 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         int row_no = 1;
         for (int i = 0; i < 5; i++) {
             if (!content_widgets.has_key(i)) continue;
-            main_grid.attach(content_widgets[i], 1, row_no, 4, 1);
+            if (item is MetaDateItem) {
+                main_grid.attach(content_widgets[i], 0, row_no, 5, 1);
+            } else {
+                main_grid.attach(content_widgets[i], 1, row_no, 4, 1);
+            }
             row_no++;
         }
     }
@@ -128,6 +132,18 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
 
     private void update_margin() {
         avatar_picture.visible = false;
+
+        if (item is MetaDateItem) {
+            main_grid.remove_css_class("lingo-pidgin-inline");
+            main_grid.add_css_class("lingo-date-separator-row");
+            name_label.visible = false;
+            time_label.visible = false;
+            encryption_image.visible = false;
+            received_image.visible = false;
+            main_grid.remove_css_class("has-skeleton");
+            return;
+        }
+
         main_grid.add_css_class("lingo-pidgin-inline");
 
         if (item is MessageMetaItem) {

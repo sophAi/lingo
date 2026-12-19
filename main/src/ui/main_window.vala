@@ -114,9 +114,18 @@ public class MainWindow : Adw.ApplicationWindow {
         stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect(() => rebuild_tabs());
         stream_interactor.get_module(PresenceManager.IDENTITY).received_offline_presence.connect(() => rebuild_tabs());
         stream_interactor.get_module(ContentItemStore.IDENTITY).new_item.connect(() => rebuild_tabs());
+        Dino.Application? app_inst = GLib.Application.get_default() as Dino.Application;
+        if (app_inst != null && app_inst.settings != null) {
+            app_inst.settings.notify["ui-classic-3d"].connect(() => rebuild_tabs());
+        }
         MaintenanceManager? mm = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         if (mm != null) {
             mm.history_cleaned.connect(() => rebuild_tabs());
+            mm.history_restored.connect(() => rebuild_tabs());
+        }
+        MessageRetraction? mr = stream_interactor.get_module(MessageRetraction.IDENTITY);
+        if (mr != null) {
+            mr.item_retracted.connect(() => rebuild_tabs());
         }
         rebuild_tabs();
     }
@@ -161,9 +170,12 @@ public class MainWindow : Adw.ApplicationWindow {
                 tab_box.add_css_class("lingo-chat-tab-attention");
             }
 
-            string icon_name = (conv.type_ == Conversation.Type.GROUPCHAT)
-                ? "dino-status-chat"
-                : BuddyListWindow.icon_for_show(pm.get_last_show(conv.counterpart.bare_jid, conv.account));
+            var tab_icon = new Image();
+            if (conv.type_ == Conversation.Type.GROUPCHAT) {
+                LingoTheme.apply_pidgin_icon(tab_icon, "status", "chat", "dino-status-chat", 14);
+            } else {
+                LingoTheme.apply_presence_icon(tab_icon, pm.get_last_show(conv.counterpart.bare_jid, conv.account), 14);
+            }
             string name = Util.get_conversation_display_name(stream_interactor, conv);
             int unread = is_active ? 0 : ci.get_num_unread(conv);
             if (unread > 0) {
@@ -173,7 +185,7 @@ public class MainWindow : Adw.ApplicationWindow {
             var select_btn = new Button();
             select_btn.has_frame = false;
             var btn_content = new Box(Orientation.HORIZONTAL, 4);
-            btn_content.append(new Image.from_icon_name(icon_name) { pixel_size = 14 });
+            btn_content.append(tab_icon);
             btn_content.append(new Label(name) { ellipsize = Pango.EllipsizeMode.END, max_width_chars = 18 });
             select_btn.set_child(btn_content);
             select_btn.clicked.connect(() => {

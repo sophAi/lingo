@@ -46,6 +46,10 @@ public class KeyProvider {
         return pragma_sql;
     }
 
+    public static string format_pragma_key_sql(string raw_key) {
+        return format_pragma_key(raw_key);
+    }
+
     private static string format_pragma_key(string raw_key) {
         if (is_hex64(raw_key)) {
             return @"PRAGMA key = \"x'$(raw_key.down())'\";";

@@ -13,6 +13,7 @@ public class ChatInputController : Object {
 
     public signal void activate_last_message_correction();
     public signal void file_picker_selected();
+    public signal void image_picker_selected();
     public signal void clipboard_pasted();
 
     public new string? conversation_display_name { get; set; }
@@ -51,6 +52,7 @@ public class ChatInputController : Object {
         chat_input.encryption_widget.encryption_changed.connect(on_encryption_changed);
 
         chat_input.file_button.clicked.connect(() => file_picker_selected());
+        chat_input.image_button.clicked.connect(() => image_picker_selected());
         chat_input.attention_button.clicked.connect(() => trigger_attention(null));
 
         stream_interactor.get_module(MucManager.IDENTITY).received_occupant_role.connect(update_moderated_input_status);

@@ -204,15 +204,29 @@ public class ContentItemStore : StreamInteractionModule, Object {
         return null;
     }
 
-    public Gee.List<ContentItem> get_n_latest(Conversation conversation, int count) {
+    public Gee.List<ContentItem> get_n_latest(Conversation conversation, int count, DateTime? min_time = null) {
         QueryBuilder select = db.content_item.select()
             .with(db.content_item.conversation_id, "=", conversation.id)
             .with(db.content_item.hide, "=", false)
             .order_by(db.content_item.time, "DESC")
             .order_by(db.content_item.id, "DESC")
             .limit(count);
+        if (min_time != null) {
+            select.with(db.content_item.time, ">=", (long) min_time.to_unix());
+        }
 
         return get_items_from_query(select, conversation);
+    }
+
+    public bool has_items_before(Conversation conversation, DateTime before_time) {
+        long cutoff = (long) before_time.to_unix();
+        return db.content_item.select({db.content_item.id})
+            .with(db.content_item.conversation_id, "=", conversation.id)
+            .with(db.content_item.hide, "=", false)
+            .with(db.content_item.time, "<", cutoff)
+            .single()
+            .row()
+            .is_present();
     }
 
 //    public Gee.List<ContentItemMeta> get_latest_meta(Conversation conversation, int count) {
@@ -235,28 +249,34 @@ public class ContentItemStore : StreamInteractionModule, Object {
 //        return ret;
 //    }
 
-    public Gee.List<ContentItem> get_before(Conversation conversation, ContentItem item, int count) {
+    public Gee.List<ContentItem> get_before(Conversation conversation, ContentItem item, int count, DateTime? min_time = null) {
         long time = (long) item.time.to_unix();
         QueryBuilder select = db.content_item.select()
-            .where(@"time < ? OR (time = ? AND id < ?)", { time.to_string(), time.to_string(), item.id.to_string() })
+            .where(@"(time < ? OR (time = ? AND id < ?))", { time.to_string(), time.to_string(), item.id.to_string() })
             .with(db.content_item.conversation_id, "=", conversation.id)
             .with(db.content_item.hide, "=", false)
             .order_by(db.content_item.time, "DESC")
             .order_by(db.content_item.id, "DESC")
             .limit(count);
+        if (min_time != null) {
+            select.with(db.content_item.time, ">=", (long) min_time.to_unix());
+        }
 
         return get_items_from_query(select, conversation);
     }
 
-    public Gee.List<ContentItem> get_after(Conversation conversation, ContentItem item, int count) {
+    public Gee.List<ContentItem> get_after(Conversation conversation, ContentItem item, int count, DateTime? min_time = null) {
         long time = (long) item.time.to_unix();
         QueryBuilder select = db.content_item.select()
-            .where(@"time > ? OR (time = ? AND id > ?)", { time.to_string(), time.to_string(), item.id.to_string() })
+            .where(@"(time > ? OR (time = ? AND id > ?))", { time.to_string(), time.to_string(), item.id.to_string() })
             .with(db.content_item.conversation_id, "=", conversation.id)
             .with(db.content_item.hide, "=", false)
             .order_by(db.content_item.time, "ASC")
             .order_by(db.content_item.id, "ASC")
             .limit(count);
+        if (min_time != null) {
+            select.with(db.content_item.time, ">=", (long) min_time.to_unix());
+        }
 
         return get_items_from_query(select, conversation);
     }

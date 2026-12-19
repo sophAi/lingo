@@ -97,6 +97,7 @@ public class ImageAlbumWidget : Box {
     private Widget build_tile(FileTransfer ft, int tile_idx) {
         var overlay = new Overlay();
         overlay.add_css_class("lingo-album-tile");
+        overlay.overflow = Overflow.HIDDEN;
         overlay.width_request = TILE_SIZE;
         overlay.height_request = TILE_SIZE;
 

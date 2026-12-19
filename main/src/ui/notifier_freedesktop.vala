@@ -16,6 +16,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
     private HashMap<Conversation, Gee.List<uint32>> conversation_notifications = new HashMap<Conversation, Gee.List<uint32>>(Conversation.hash_func, Conversation.equals_func);
     private HashMap<uint32, HashMap<string, ListenerFuncWrapper>> action_listeners = new HashMap<uint32, HashMap<string, ListenerFuncWrapper>>();
     private HashMap<Call, uint32> call_notifications = new HashMap<Call, uint32>(Call.hash_func, Call.equals_func);
+    private ArrayList<uint32> active_dbus_ids = new ArrayList<uint32>();
+    private HashSet<uint32> content_notification_ids = new HashSet<uint32>();
 
     public FreeDesktopNotifier(StreamInteractor stream_interactor, DBusNotifications dbus_notifications) {
         this.stream_interactor = stream_interactor;
@@ -46,7 +48,33 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
 
         dbus_notifications.notification_closed.connect((id) => {
             action_listeners.unset(id);
+            active_dbus_ids.remove(id);
+            content_notification_ids.remove(id);
         });
+    }
+
+    private int get_dbus_timeout_ms() {
+        var s = Dino.Application.get_default()?.settings;
+        if (s == null) return 6000;
+        return s.notif_duration_sec.clamp(1, 60) * 1000;
+    }
+
+    private void track_dbus_notification(uint32 id, bool is_content) {
+        active_dbus_ids.remove(id);
+        active_dbus_ids.add(id);
+        if (is_content) {
+            content_notification_ids.add(id);
+        }
+        var s = Dino.Application.get_default()?.settings;
+        int max_count = s != null ? s.notif_max_count.clamp(1, 10) : 3;
+        while (active_dbus_ids.size > max_count) {
+            uint32 oldest = active_dbus_ids.remove_at(0);
+            content_notification_ids.remove(oldest);
+            action_listeners.unset(oldest);
+            try {
+                dbus_notifications.close_notification.begin(oldest);
+            } catch (Error e) { }
+        }
     }
 
     public double get_priority() {
@@ -90,7 +118,6 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
             }
         }
 
-        uint32 replace_id = content_notifications.has_key(conversation) ? content_notifications[conversation] : 0;
         HashTable<string, Variant> hash_table = new HashTable<string, Variant>(null, null);
         hash_table["image-data"] = yield get_conversation_icon(conversation);
         hash_table["desktop-entry"] = new Variant.string(Dino.Application.get_default().get_application_id());
@@ -101,8 +128,13 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         }
         string[] actions = new string[] {"default", "Open conversation"};
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", replace_id, "", conversation_display_name, body, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", conversation_display_name, body, actions, hash_table, get_dbus_timeout_ms());
             content_notifications[conversation] = notification_id;
+            if (!conversation_notifications.has_key(conversation)) {
+                conversation_notifications[conversation] = new ArrayList<uint32>();
+            }
+            conversation_notifications[conversation].add(notification_id);
+            track_dbus_notification(notification_id, true);
 
             add_action_listener(notification_id, "default", () => {
                 GLib.Application.get_default().activate_action("open-conversation", new Variant.int32(conversation.id));
@@ -171,7 +203,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         hash_table["category"] = new Variant.string("im");
         string[] actions = new string[] {"default", "Open conversation", "accept", _("Accept"), "deny", _("Deny")};
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
 
             if (!conversation_notifications.has_key(conversation)) {
                 conversation_notifications[conversation] = new ArrayList<uint32>();
@@ -211,7 +244,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         hash_table["category"] = new Variant.string("im.error");
         string[] actions = new string[] {"default", "Open preferences"};
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "im.dino.Dino", summary, body, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "im.dino.Dino", summary, body, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
 
             add_action_listener(notification_id, "default", () => {
                 GLib.Application.get_default().activate_action("preferences-account", new Variant.int32(account.id));
@@ -238,7 +272,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         string[] actions = new string[] {"default", "", "reject", _("Reject"), "accept", _("Accept")};
 
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
 
             Conversation group_conversation = stream_interactor.get_module(ConversationManager.IDENTITY).create_conversation(room_jid, account, Conversation.Type.GROUPCHAT);
             add_action_listener(notification_id, "default", () => {
@@ -272,7 +307,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         string[] actions = new string[] {"deny", _("Deny"), "accept", _("Accept")};
 
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", summary, body, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
 
             add_action_listener(notification_id, "accept", () => {
                 GLib.Application.get_default().activate_action("accept-voice-request", new Variant.int32(conversation.id));
@@ -307,7 +343,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         string[] actions = new string[] {"default", "Open conversation"};
 
         try {
-            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", conversation_display_name, alert_text, actions, hash_table, -1);
+            uint32 notification_id = yield dbus_notifications.notify("Dino", 0, "", conversation_display_name, alert_text, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
             add_action_listener(notification_id, "default", () => {
                 GLib.Application.get_default().activate_action("open-conversation", new Variant.int32(conversation.id));
             });
@@ -320,24 +357,54 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
         }
     }
 
+    public async void show_preview_dbus(string title, string body) {
+        HashTable<string, Variant> hash_table = new HashTable<string, Variant>(null, null);
+        hash_table["desktop-entry"] = new Variant.string(Dino.Application.get_default().get_application_id());
+        hash_table["suppress-sound"] = new Variant.boolean(true);
+        string[] actions = new string[] {"default", "OK"};
+        try {
+            uint32 notification_id = yield dbus_notifications.notify("Lingo", 0, Application.get_app_icon_name(), title, body, actions, hash_table, get_dbus_timeout_ms());
+            track_dbus_notification(notification_id, false);
+        } catch (Error e) {
+            warning("Failed showing preview D-Bus notification: %s", e.message);
+        }
+    }
+
     public async void retract_content_item_notifications() {
+        var to_close = new ArrayList<uint32>();
+        foreach (uint32 id in content_notification_ids) {
+            to_close.add(id);
+        }
+        content_notification_ids.clear();
         foreach (uint32 id in content_notifications.values) {
+            if (!to_close.contains(id)) to_close.add(id);
+        }
+        content_notifications.clear();
+        foreach (uint32 id in to_close) {
+            active_dbus_ids.remove(id);
+            action_listeners.unset(id);
             try {
                 dbus_notifications.close_notification.begin(id);
             } catch (Error e) { }
         }
-        content_notifications.clear();
     }
 
     public async void retract_conversation_notifications(Conversation conversation) {
         try {
             if (content_notifications.has_key(conversation)) {
-                dbus_notifications.close_notification.begin(content_notifications[conversation]);
+                uint32 cid = content_notifications[conversation];
+                active_dbus_ids.remove(cid);
+                content_notification_ids.remove(cid);
+                action_listeners.unset(cid);
+                dbus_notifications.close_notification.begin(cid);
                 content_notifications.unset(conversation);
             }
 
             if (conversation_notifications.has_key(conversation)) {
                 foreach (var notification_id in conversation_notifications[conversation]) {
+                    active_dbus_ids.remove(notification_id);
+                    content_notification_ids.remove(notification_id);
+                    action_listeners.unset(notification_id);
                     dbus_notifications.close_notification.begin(notification_id);
                 }
                 conversation_notifications.unset(conversation);

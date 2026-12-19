@@ -6,23 +6,66 @@ public class Plugin : RootInterface, Object {
     public Dino.Application app;
     private XhtmlLogWriter writer;
     private ulong new_item_handler_id = 0;
+    private ulong item_retracted_handler_id = 0;
+    private ulong logs_dir_notify_id = 0;
+
+    private static string resolve_logs_dir(Dino.Entities.Settings settings) {
+        string configured = settings.history_logs_dir.strip();
+        if (configured.length > 0) {
+            return configured;
+        }
+        return Path.build_filename(Dino.get_storage_dir(), "logs");
+    }
 
     public void registered(Dino.Application app) {
         this.app = app;
-        this.writer = new XhtmlLogWriter(Path.build_filename(Dino.get_storage_dir(), "logs"));
+        this.writer = new XhtmlLogWriter(resolve_logs_dir(app.settings));
+
+        logs_dir_notify_id = app.settings.notify["history-logs-dir"].connect(() => {
+            writer.update_base_dir(resolve_logs_dir(app.settings));
+        });
 
         var store = app.stream_interactor.get_module(ContentItemStore.IDENTITY);
         if (store != null) {
             new_item_handler_id = store.new_item.connect(on_new_item);
         }
+
+        var retraction = app.stream_interactor.get_module(MessageRetraction.IDENTITY);
+        if (retraction != null) {
+            item_retracted_handler_id = retraction.item_retracted.connect(on_item_retracted);
+        }
     }
 
     public void shutdown() {
+        if (app != null && app.settings != null && logs_dir_notify_id != 0) {
+            app.settings.disconnect(logs_dir_notify_id);
+            logs_dir_notify_id = 0;
+        }
+
         var store = app.stream_interactor.get_module(ContentItemStore.IDENTITY);
         if (store != null && new_item_handler_id != 0) {
             store.disconnect(new_item_handler_id);
             new_item_handler_id = 0;
         }
+
+        var retraction = app.stream_interactor.get_module(MessageRetraction.IDENTITY);
+        if (retraction != null && item_retracted_handler_id != 0) {
+            retraction.disconnect(item_retracted_handler_id);
+            item_retracted_handler_id = 0;
+        }
+    }
+
+    private void on_item_retracted(Conversation conversation, int content_item_id, string? log_entry_key, DateTime? item_time, string? file_name) {
+        if (log_entry_key == null || item_time == null) {
+            return;
+        }
+        writer.redact_entry(
+            conversation.account.bare_jid.to_string(),
+            conversation.counterpart.bare_jid.to_string(),
+            item_time,
+            log_entry_key,
+            file_name
+        );
     }
 
     private void on_new_item(ContentItem item, Conversation conversation) {

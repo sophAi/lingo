@@ -3,6 +3,10 @@
     <menu id="menu_app">
         <section>
             <item>
+                <attribute name="action">app.hide_offline_buddies</attribute>
+                <attribute name="label">隱藏未上線好友</attribute>
+            </item>
+            <item>
                 <attribute name="action">app.friend_requests</attribute>
                 <attribute name="label" translatable="yes">Friend Requests</attribute>
             </item>

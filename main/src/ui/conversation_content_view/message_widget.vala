@@ -256,6 +256,10 @@ public class MessageMetaItem : ContentMetaItem {
 
         actions.add(get_reply_action(content_item, message_item.conversation, stream_interactor));
         actions.add(get_reaction_action(content_item, message_item.conversation, stream_interactor));
+        Plugins.MessageAction? retract_action = get_retract_action(content_item, message_item.conversation, stream_interactor);
+        if (retract_action != null) {
+            actions.add(retract_action);
+        }
 
         return actions;
     }

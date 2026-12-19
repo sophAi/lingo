@@ -32,6 +32,12 @@ namespace Dino {
             cache_file(file_transfer);
         }
 
+        public void clear_cache() {
+            files_by_db_id.clear();
+            files_by_message_id.clear();
+            files_by_message_and_file_id.clear();
+        }
+
         public FileTransfer? get_file_by_id(int id, Conversation conversation) {
             FileTransfer? file_transfer = files_by_db_id[id];
             if (file_transfer != null) {

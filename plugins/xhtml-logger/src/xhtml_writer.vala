@@ -10,6 +10,12 @@ public class XhtmlLogWriter : Object {
         this.base_dir = base_dir;
     }
 
+    public void update_base_dir(string new_dir) {
+        write_mutex.lock();
+        this.base_dir = new_dir;
+        write_mutex.unlock();
+    }
+
     public string get_daily_log_path(string account_jid, string peer_jid, DateTime time) {
         DateTime local = time.to_local();
         string date_str = local.format("%Y-%m-%d");
@@ -221,6 +227,76 @@ public class XhtmlLogWriter : Object {
             return true;
         } catch (Error e) {
             warning("xhtml-logger: failed writing log entry: %s", e.message);
+            return false;
+        } finally {
+            write_mutex.unlock();
+        }
+    }
+
+    public bool redact_entry(
+        string account_jid,
+        string peer_jid,
+        DateTime time,
+        string entry_key,
+        string? file_name = null
+    ) {
+        write_mutex.lock();
+        try {
+            if (file_name != null && file_name.strip().length > 0) {
+                string media_dir = get_media_dir(account_jid, peer_jid);
+                string safe_prefix = sanitize_path_segment(entry_key);
+                string safe_name = sanitize_path_segment(Path.get_basename(file_name));
+                string dest_path = Path.build_filename(media_dir, @"$(safe_prefix)_$(safe_name)");
+                if (FileUtils.test(dest_path, FileTest.IS_REGULAR)) {
+                    if (FileUtils.unlink(dest_path) != 0) {
+                        warning("xhtml-logger: failed to unlink retracted media %s", dest_path);
+                    }
+                }
+            }
+
+            string path = get_daily_log_path(account_jid, peer_jid, time);
+            if (!FileUtils.test(path, FileTest.IS_REGULAR)) {
+                return false;
+            }
+
+            string doc;
+            FileUtils.get_contents(path, out doc);
+
+            string safe_key = escape_xml(entry_key);
+            string marker = @"data-entry-key=\"$safe_key\"";
+            int marker_pos = doc.index_of(marker);
+            if (marker_pos < 0) {
+                return false;
+            }
+
+            int article_start = doc.substring(0, marker_pos).last_index_of("<article");
+            int article_open_end = doc.index_of(">", marker_pos);
+            int header_end = (article_open_end >= 0) ? doc.index_of("</header>", article_open_end) : -1;
+            int article_close = (header_end >= 0) ? doc.index_of("</article>", header_end) : -1;
+            if (article_start < 0 || article_start >= marker_pos || article_open_end < 0 ||
+                    header_end < 0 || article_close < 0 || header_end >= article_close || article_open_end >= header_end) {
+                warning("xhtml-logger: cannot locate article structure for key %s in %s", entry_key, path);
+                return false;
+            }
+
+            string article_open_tag = doc.substring(article_start, article_open_end - article_start + 1);
+            if (!article_open_tag.contains("class=\"entry retracted ")) {
+                article_open_tag = article_open_tag.replace("class=\"entry ", "class=\"entry retracted ");
+            }
+            string header_section = doc.substring(article_open_end + 1, (header_end + "</header>".length) - (article_open_end + 1));
+
+            string redacted_article = article_open_tag + header_section + "\n    <p class=\"body retracted\"><em>[此訊息已被收回]</em></p>\n  ";
+            string updated = doc.substring(0, article_start) + redacted_article + doc.substring(article_close);
+
+            string tmp_path = path + ".tmp";
+            FileUtils.set_contents(tmp_path, updated);
+            if (FileUtils.rename(tmp_path, path) != 0) {
+                warning("xhtml-logger: failed to rename %s -> %s", tmp_path, path);
+                return false;
+            }
+            return true;
+        } catch (Error e) {
+            warning("xhtml-logger: failed redacting log entry %s: %s", entry_key, e.message);
             return false;
         } finally {
             write_mutex.unlock();

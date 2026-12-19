@@ -23,6 +23,7 @@ public class Settings : Object {
         backup_interval_days_ = col_to_int_or_default("backup_interval_days", 7);
         backup_retention_count_ = col_to_int_or_default("backup_retention_count", 5);
         backup_dir_ = col_to_string_or_default("backup_dir", "");
+        history_logs_dir_ = col_to_string_or_default("history_logs_dir", "");
         backup_include_files_ = col_to_bool_or_default("backup_include_files", true);
         last_backup_time_ = col_to_int64_or_default("last_backup_time", 0);
         cleanup_auto_enabled_ = col_to_bool_or_default("cleanup_auto_enabled", false);
@@ -36,6 +37,20 @@ public class Settings : Object {
         sound_attention_ = col_to_bool_or_default("sound_attention", true);
         sound_when_focused_ = col_to_bool_or_default("sound_when_focused", false);
         omemo_auto_fallback_ = col_to_bool_or_default("omemo_auto_fallback", true);
+        hide_offline_buddies_ = col_to_bool_or_default("hide_offline_buddies", false);
+        chatbox_message_spacing_ = col_to_int_or_default("chatbox_message_spacing", 2);
+        chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 0);
+        ui_classic_3d_ = col_to_bool_or_default("ui_classic_3d", true);
+        hotkey_chatbox_ = col_to_string_or_default("hotkey_chatbox", "<Super>p");
+        hotkey_buddy_list_ = col_to_string_or_default("hotkey_buddy_list", "<Super>b");
+        notif_custom_popup_ = col_to_bool_or_default("notif_custom_popup", true);
+        notif_bg_color_ = col_to_string_or_default("notif_bg_color", "#2b303a");
+        notif_bg_opacity_ = col_to_int_or_default("notif_bg_opacity", 90).clamp(15, 100);
+        notif_font_family_ = col_to_string_or_default("notif_font_family", "");
+        int loaded_notif_size = col_to_int_or_default("notif_font_size", 0);
+        notif_font_size_ = loaded_notif_size <= 0 ? 0 : loaded_notif_size.clamp(8, 32);
+        notif_max_count_ = col_to_int_or_default("notif_max_count", 3).clamp(1, 10);
+        notif_duration_sec_ = col_to_int_or_default("notif_duration_sec", 6).clamp(1, 60);
     }
 
     private bool col_to_bool_or_default(string key, bool def) {
@@ -234,6 +249,12 @@ public class Settings : Object {
         set { upsert_setting("backup_dir", value); backup_dir_ = value; }
     }
 
+    private string history_logs_dir_;
+    public string history_logs_dir {
+        get { return history_logs_dir_; }
+        set { upsert_setting("history_logs_dir", value ?? ""); history_logs_dir_ = value ?? ""; }
+    }
+
     private bool backup_include_files_;
     public bool backup_include_files {
         get { return backup_include_files_; }
@@ -310,6 +331,108 @@ public class Settings : Object {
     public bool omemo_auto_fallback {
         get { return omemo_auto_fallback_; }
         set { upsert_setting("omemo_auto_fallback", value.to_string()); omemo_auto_fallback_ = value; }
+    }
+
+    private bool hide_offline_buddies_;
+    public bool hide_offline_buddies {
+        get { return hide_offline_buddies_; }
+        set { upsert_setting("hide_offline_buddies", value.to_string()); hide_offline_buddies_ = value; }
+    }
+
+    private int chatbox_message_spacing_;
+    public int chatbox_message_spacing {
+        get { return chatbox_message_spacing_; }
+        set { upsert_setting("chatbox_message_spacing", value.to_string()); chatbox_message_spacing_ = value; }
+    }
+
+    private int chatbox_display_days_;
+    public int chatbox_display_days {
+        get { return chatbox_display_days_; }
+        set { upsert_setting("chatbox_display_days", value.to_string()); chatbox_display_days_ = value; }
+    }
+
+    private bool ui_classic_3d_;
+    public bool ui_classic_3d {
+        get { return ui_classic_3d_; }
+        set { upsert_setting("ui_classic_3d", value.to_string()); ui_classic_3d_ = value; }
+    }
+
+    private string hotkey_chatbox_;
+    public string hotkey_chatbox {
+        get { return hotkey_chatbox_; }
+        set { upsert_setting("hotkey_chatbox", value ?? ""); hotkey_chatbox_ = value ?? ""; }
+    }
+
+    private string hotkey_buddy_list_;
+    public string hotkey_buddy_list {
+        get { return hotkey_buddy_list_; }
+        set { upsert_setting("hotkey_buddy_list", value ?? ""); hotkey_buddy_list_ = value ?? ""; }
+    }
+
+    private bool notif_custom_popup_;
+    public bool notif_custom_popup {
+        get { return notif_custom_popup_; }
+        set { upsert_setting("notif_custom_popup", value.to_string()); notif_custom_popup_ = value; }
+    }
+
+    private string notif_bg_color_;
+    public string notif_bg_color {
+        get { return notif_bg_color_; }
+        set {
+            string v = (value != null && value.strip().length > 0) ? value.strip() : "#2b303a";
+            upsert_setting("notif_bg_color", v);
+            notif_bg_color_ = v;
+        }
+    }
+
+    private int notif_bg_opacity_;
+    public int notif_bg_opacity {
+        get { return notif_bg_opacity_; }
+        set {
+            int v = value.clamp(15, 100);
+            upsert_setting("notif_bg_opacity", v.to_string());
+            notif_bg_opacity_ = v;
+        }
+    }
+
+    private string notif_font_family_;
+    public string notif_font_family {
+        get { return notif_font_family_; }
+        set {
+            string v = value ?? "";
+            upsert_setting("notif_font_family", v);
+            notif_font_family_ = v;
+        }
+    }
+
+    private int notif_font_size_;
+    public int notif_font_size {
+        get { return notif_font_size_; }
+        set {
+            int v = value <= 0 ? 0 : value.clamp(8, 32);
+            upsert_setting("notif_font_size", v.to_string());
+            notif_font_size_ = v;
+        }
+    }
+
+    private int notif_max_count_;
+    public int notif_max_count {
+        get { return notif_max_count_; }
+        set {
+            int v = value.clamp(1, 10);
+            upsert_setting("notif_max_count", v.to_string());
+            notif_max_count_ = v;
+        }
+    }
+
+    private int notif_duration_sec_;
+    public int notif_duration_sec {
+        get { return notif_duration_sec_; }
+        set {
+            int v = value.clamp(1, 60);
+            upsert_setting("notif_duration_sec", v.to_string());
+            notif_duration_sec_ = v;
+        }
     }
 
     public Encryption get_default_encryption(Account account) {

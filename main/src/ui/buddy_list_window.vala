@@ -62,11 +62,10 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         this.stream_interactor = stream_interactor;
         this.db = db;
 
-        string? active_profile = Dino.get_profile();
-        this.title = (active_profile != null && active_profile.length > 0) ? @"Lingo ($active_profile)" : "Lingo";
         this.default_width = 330;
         this.default_height = 480;
         this.add_css_class("lingo-buddy-list");
+        update_window_title();
 
         var root_box = new Box(Orientation.VERTICAL, 0);
 
@@ -156,12 +155,14 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         });
         status_dropdown = new DropDown(statuses, null);
         status_dropdown.hexpand = true;
+        configure_status_dropdown_factory();
         status_dropdown.notify["selected"].connect(() => {
             if (!updating_status_ui) {
                 apply_own_presence();
             }
         });
         top_status_row.append(status_dropdown);
+        self_avatar_button.add_css_class("lingo-avatar-flat");
         self_avatar_button.set_child(self_avatar);
         self_avatar_button.tooltip_text = "點選更換或儲存我的頭像";
         self_avatar_button.set_cursor_from_name("pointer");
@@ -185,6 +186,7 @@ public class BuddyListWindow : Adw.ApplicationWindow {
 
         connect_signals();
         refresh_stack();
+        update_window_title();
         refresh_self_avatar();
         rebuild_now();
 
@@ -200,9 +202,16 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         ContentItemStore cis = stream_interactor.get_module(ContentItemStore.IDENTITY);
         AvatarManager am = stream_interactor.get_module(AvatarManager.IDENTITY);
         MaintenanceManager? mm = stream_interactor.get_module(MaintenanceManager.IDENTITY);
+        MessageRetraction? mr = stream_interactor.get_module(MessageRetraction.IDENTITY);
 
-        signal_ids.add(stream_interactor.account_added.connect(() => { refresh_stack(); refresh_self_avatar(); schedule_rebuild(); }));
-        signal_ids.add(stream_interactor.account_removed.connect(() => { refresh_stack(); refresh_self_avatar(); schedule_rebuild(); }));
+        signal_ids.add(stream_interactor.account_added.connect(() => { refresh_stack(); update_window_title(); refresh_self_avatar(); schedule_rebuild(); }));
+        signal_ids.add(stream_interactor.account_removed.connect(() => { refresh_stack(); update_window_title(); refresh_self_avatar(); schedule_rebuild(); }));
+        signal_ids.add(stream_interactor.connection_manager.connection_state_changed.connect(() => update_window_title()));
+        signal_ids.add(app.settings.notify["hide-offline-buddies"].connect(() => schedule_rebuild()));
+        signal_ids.add(app.settings.notify["ui-classic-3d"].connect(() => {
+            configure_status_dropdown_factory();
+            schedule_rebuild();
+        }));
         signal_ids.add(rm.updated_roster_item.connect(() => schedule_rebuild()));
         signal_ids.add(rm.removed_roster_item.connect(() => schedule_rebuild()));
         signal_ids.add(pm.show_received.connect(() => schedule_rebuild()));
@@ -215,6 +224,10 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         signal_ids.add(am.fetched_avatar.connect(() => { refresh_self_avatar(); schedule_rebuild(); }));
         if (mm != null) {
             signal_ids.add(mm.history_cleaned.connect(() => schedule_rebuild()));
+            signal_ids.add(mm.history_restored.connect(() => schedule_rebuild()));
+        }
+        if (mr != null) {
+            signal_ids.add(mr.item_retracted.connect(() => schedule_rebuild()));
         }
     }
 
@@ -229,6 +242,47 @@ public class BuddyListWindow : Adw.ApplicationWindow {
     private void refresh_stack() {
         bool has_accounts = db.get_accounts().size > 0 || stream_interactor.get_accounts().size > 0;
         content_stack.visible_child_name = has_accounts ? "buddies" : "welcome";
+    }
+
+    private void update_window_title() {
+        var names = new ArrayList<string>();
+        ConnectionManager conn_mgr = stream_interactor.connection_manager;
+        foreach (Account acc in stream_interactor.get_accounts()) {
+            if (conn_mgr.get_state(acc) == ConnectionManager.ConnectionState.CONNECTED) {
+                string jid_str = acc.bare_jid.to_string();
+                if (!names.contains(jid_str)) names.add(jid_str);
+            }
+        }
+        if (names.size == 0) {
+            foreach (Account acc in stream_interactor.get_accounts()) {
+                string jid_str = acc.bare_jid.to_string();
+                if (!names.contains(jid_str)) names.add(jid_str);
+            }
+        }
+        if (names.size == 0) {
+            foreach (Account acc in db.get_accounts()) {
+                if (acc.enabled) {
+                    string jid_str = acc.bare_jid.to_string();
+                    if (!names.contains(jid_str)) names.add(jid_str);
+                }
+            }
+        }
+        if (names.size == 0) {
+            foreach (Account acc in db.get_accounts()) {
+                string jid_str = acc.bare_jid.to_string();
+                if (!names.contains(jid_str)) names.add(jid_str);
+            }
+        }
+        if (names.size == 0) {
+            this.title = "";
+            return;
+        }
+        var sb = new StringBuilder();
+        for (int i = 0; i < names.size; i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(names[i]);
+        }
+        this.title = sb.str;
     }
 
     private void refresh_self_avatar() {
@@ -334,7 +388,9 @@ public class BuddyListWindow : Adw.ApplicationWindow {
             return a.display_name.collate(b.display_name);
         });
 
+        bool hide_offline = app.settings.hide_offline_buddies;
         foreach (BuddyEntry entry in entries) {
+            if (hide_offline && entry.show == null) continue;
             buddies_list_box.append(build_buddy_row(entry, am));
         }
 
@@ -382,8 +438,8 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         hbox.margin_start = 6;
         hbox.margin_end = 6;
 
-        var status_icon = new Image.from_icon_name(icon_for_show(entry.show));
-        status_icon.pixel_size = 16;
+        var status_icon = new Image();
+        LingoTheme.apply_presence_icon(status_icon, entry.show, 16);
         status_icon.valign = Align.CENTER;
         hbox.append(status_icon);
 
@@ -559,12 +615,77 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         });
         box.append(clear_btn);
 
+        var remove_btn = new Button.with_label("刪除好友…") { has_frame = false };
+        remove_btn.clicked.connect(() => {
+            pop.popdown();
+            prompt_remove_buddy(account, bare_jid);
+        });
+        box.append(remove_btn);
+
         pop.set_child(box);
         pop.popup();
     }
 
+    private void prompt_remove_buddy(Account account, Jid bare_jid) {
+        string? real_name = Dino.get_real_display_name(stream_interactor, account, bare_jid);
+        string peer_name = real_name ?? bare_jid.to_string();
+
+        var dialog = new Adw.MessageDialog(
+            this,
+            @"刪除好友「$peer_name」？",
+            @"確定要從好友清單移除 $(bare_jid.to_string()) 並取消雙向狀態訂閱嗎？"
+        );
+
+        var opts_box = new Box(Orientation.VERTICAL, 6);
+        opts_box.margin_top = 6;
+        var clear_history_chk = new CheckButton.with_label("同時清除與此聯絡人的對話紀錄") { active = false };
+        opts_box.append(clear_history_chk);
+        dialog.set_extra_child(opts_box);
+
+        dialog.add_response("cancel", "取消");
+        dialog.add_response("confirm", "刪除好友");
+        dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.set_default_response("cancel");
+        dialog.set_close_response("cancel");
+
+        dialog.response.connect((resp) => {
+            if (resp != "confirm") return;
+
+            stream_interactor.get_module(RosterManager.IDENTITY).remove_jid(account, bare_jid);
+            stream_interactor.get_module(PresenceManager.IDENTITY).cancel_subscription(account, bare_jid);
+
+            ConversationManager cm = stream_interactor.get_module(ConversationManager.IDENTITY);
+            Conversation? conv = cm.get_conversation(bare_jid, account, Conversation.Type.CHAT);
+            if (conv != null) {
+                cm.close_conversation(conv);
+                if (clear_history_chk.active) {
+                    MaintenanceManager? mm = stream_interactor.get_module(MaintenanceManager.IDENTITY);
+        MessageRetraction? mr = stream_interactor.get_module(MessageRetraction.IDENTITY);
+                    if (mm != null) {
+                        mm.cleanup_conversation.begin(
+                            conv,
+                            app.settings.cleanup_delete_files,
+                            app.settings.cleanup_delete_logs,
+                            app.settings.cleanup_backup_before,
+                            (obj, res) => {
+                                try {
+                                    mm.cleanup_conversation.end(res);
+                                } catch (Error e) {
+                                    warning("Failed clearing history while removing buddy: %s", e.message);
+                                }
+                            }
+                        );
+                    }
+                }
+            }
+            schedule_rebuild();
+        });
+        dialog.present();
+    }
+
     private void prompt_clear_conversation_history(Conversation conv) {
         MaintenanceManager? mm = stream_interactor.get_module(MaintenanceManager.IDENTITY);
+        MessageRetraction? mr = stream_interactor.get_module(MessageRetraction.IDENTITY);
         if (mm == null) return;
         Dino.Entities.Settings app_settings = Dino.Application.get_default().settings;
 
@@ -662,8 +783,8 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         hbox.margin_start = 6;
         hbox.margin_end = 6;
 
-        var status_icon = new Image.from_icon_name("dino-status-chat");
-        status_icon.pixel_size = 16;
+        var status_icon = new Image();
+        LingoTheme.apply_pidgin_icon(status_icon, "status", "chat", "dino-status-chat", 16);
         status_icon.valign = Align.CENTER;
         hbox.append(status_icon);
 
@@ -702,6 +823,41 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         BuddyRow? row = r as BuddyRow;
         if (row == null || row.group_conversation == null) return;
         buddy_activated(row.group_conversation);
+    }
+
+    private SignalListItemFactory create_status_dropdown_factory() {
+        var factory = new SignalListItemFactory();
+        factory.setup.connect((obj) => {
+            var item = obj as ListItem;
+            if (item == null) return;
+            var box = new Box(Orientation.HORIZONTAL, 6);
+            box.append(new Image() { pixel_size = 16, valign = Align.CENTER });
+            box.append(new Label("") { xalign = 0, ellipsize = EllipsizeMode.END });
+            item.child = box;
+        });
+        factory.bind.connect((obj) => {
+            var item = obj as ListItem;
+            var str_obj = item?.item as StringObject;
+            var box = item?.child as Box;
+            if (box == null || str_obj == null) return;
+            var img = box.get_first_child() as Image;
+            var lbl = img?.get_next_sibling() as Label;
+            if (img == null || lbl == null) return;
+            string text = str_obj.get_string();
+            lbl.label = text;
+            string? show = null;
+            if (text.contains("Available")) show = Xmpp.Presence.Stanza.SHOW_ONLINE;
+            else if (text.contains("XA")) show = Xmpp.Presence.Stanza.SHOW_XA;
+            else if (text.contains("Away")) show = Xmpp.Presence.Stanza.SHOW_AWAY;
+            else if (text.contains("DND")) show = Xmpp.Presence.Stanza.SHOW_DND;
+            LingoTheme.apply_presence_icon(img, show, 16);
+        });
+        return factory;
+    }
+
+    private void configure_status_dropdown_factory() {
+        status_dropdown.factory = create_status_dropdown_factory();
+        status_dropdown.list_factory = create_status_dropdown_factory();
     }
 
     public static string icon_for_show(string? show) {

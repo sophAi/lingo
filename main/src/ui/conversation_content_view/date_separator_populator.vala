@@ -55,6 +55,7 @@ public class MetaDateItem : Plugins.MetaConversationItem {
 
     public MetaDateItem(DateTime date) {
         this.time = date;
+        this.secondary_sort_indicator = -1;
     }
 
     public override Object? get_widget(Plugins.ConversationItemWidgetInterface outer, Plugins.WidgetType widget_type) {

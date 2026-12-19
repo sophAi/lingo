@@ -56,6 +56,18 @@
     <file>icons/scalable/status/dino-tick-symbolic.svg</file>
     <file>icons/scalable/status/dino-video-off-symbolic.svg</file>
     <file>icons/scalable/status/dino-video-symbolic.svg</file>
+    <file>icons/pidgin/status/16/available.png</file>
+    <file>icons/pidgin/status/16/away.png</file>
+    <file>icons/pidgin/status/16/busy.png</file>
+    <file>icons/pidgin/status/16/chat.png</file>
+    <file>icons/pidgin/status/16/extended-away.png</file>
+    <file>icons/pidgin/status/16/offline.png</file>
+    <file>icons/pidgin/toolbar/16/send-file.png</file>
+    <file>icons/pidgin/toolbar/16/insert-image.png</file>
+    <file>icons/pidgin/toolbar/16/emote-select.png</file>
+    <file>icons/pidgin/toolbar/16/get-attention.png</file>
+    <file>icons/pidgin/toolbar/16/audio-call.png</file>
+    <file>icons/pidgin/toolbar/16/video-call.png</file>
 
     <file>preferences_window/account_preferences_subpage.ui</file>
     <file>preferences_window/add_account_dialog.ui</file>
@@ -76,6 +88,7 @@
     <file>occupant_list_item.ui</file>
     <file>quote.ui</file>
     <file>search_autocomplete.ui</file>
+    <file>classic-3d.css</file>
     <file>style-dark.css</file>
     <file>style.css</file>
     <file>unified_main_content.ui</file>

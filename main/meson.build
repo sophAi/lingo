@@ -73,12 +73,16 @@ sources = files(
     'src/ui/conversation_view_controller.vala',
     'src/ui/file_send_overlay.vala',
     'src/ui/friend_requests_dialog.vala',
+    'src/ui/global_hotkey_manager.vala',
+    'src/ui/global_hotkey_x11.c',
     'src/ui/global_search.vala',
     'src/ui/main_window.vala',
     'src/ui/main_window_controller.vala',
     'src/ui/tray_icon.vala',
+    'src/ui/notifier_custom_popup.vala',
     'src/ui/notifier_freedesktop.vala',
     'src/ui/notifier_gnotifications.vala',
+    'src/ui/popup_window_x11.c',
     'src/ui/occupant_menu/list.vala',
     'src/ui/occupant_menu/list_row.vala',
     'src/ui/occupant_menu/view.vala',
@@ -88,6 +92,7 @@ sources = files(
     'src/ui/util/file_metadata_providers.vala',
     'src/ui/util/helper.vala',
     'src/ui/util/label_hybrid.vala',
+    'src/ui/util/lingo_theme.vala',
     'src/ui/util/preference_group.vala',
     'src/ui/util/size_request_box.vala',
     'src/ui/util/sizing_bin.vala',
@@ -120,6 +125,10 @@ c_args = [
     '-DGETTEXT_PACKAGE="dino"',
     '-DLOCALE_INSTALL_DIR="@0@"'.format(get_option('prefix') / get_option('localedir')),
 ]
+if dep_x11.found()
+    dependencies += [dep_x11]
+    c_args += ['-DHAVE_X11']
+endif
 vala_args = [
     '--vapidir', meson.current_source_dir() / 'vapi',
 ]

@@ -70,6 +70,7 @@ APT_PACKAGES=(
   libsoup-3.0-dev
   libcanberra-dev
   pidgin-data
+  libx11-dev
 
   # Database & Secret Storage
   libsqlite3-dev

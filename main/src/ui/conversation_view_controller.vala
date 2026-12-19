@@ -35,6 +35,7 @@ public class ConversationViewController : Object {
         this.chat_input_controller = new ChatInputController(view.chat_input, stream_interactor);
         chat_input_controller.activate_last_message_correction.connect(view.conversation_frame.activate_last_message_correction);
         chat_input_controller.file_picker_selected.connect(open_file_picker);
+        chat_input_controller.image_picker_selected.connect(open_image_picker);
         chat_input_controller.clipboard_pasted.connect(on_clipboard_paste);
 
         view.conversation_frame.init(stream_interactor);
@@ -119,6 +120,11 @@ public class ConversationViewController : Object {
                 update_conversation_presence();
             }
         });
+        if (app != null && app.settings != null) {
+            app.settings.notify["ui-classic-3d"].connect(() => {
+                if (conversation != null) update_conversation_presence();
+            });
+        }
 
         stream_interactor.get_module(FileManager.IDENTITY).upload_available.connect(update_file_upload_status);
 
@@ -259,7 +265,7 @@ public class ConversationViewController : Object {
             return;
         }
         string? show = stream_interactor.get_module(PresenceManager.IDENTITY).get_last_show(conversation.counterpart.bare_jid, conversation.account);
-        titlebar.set_presence_icon(BuddyListWindow.icon_for_show(show));
+        titlebar.set_presence_show(show);
     }
 
     private async void update_file_upload_status() {
@@ -338,6 +344,42 @@ public class ConversationViewController : Object {
     private void open_file_picker() {
         FileChooserNative chooser = new FileChooserNative(_("Select file"), view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
         chooser.select_multiple = true;
+        chooser.response.connect((response) => {
+            if (response == ResponseType.ACCEPT) {
+                var picked = new ArrayList<File>();
+                GLib.ListModel model = chooser.get_files();
+                uint n = model.get_n_items();
+                for (uint i = 0; i < n; i++) {
+                    File? f = model.get_item(i) as File;
+                    if (f != null) picked.add(f);
+                }
+                if (picked.size > 0) {
+                    open_send_files_overlay(picked);
+                }
+            }
+            chooser.destroy();
+        });
+        chooser.show();
+    }
+
+    private void open_image_picker() {
+        FileChooserNative chooser = new FileChooserNative("選擇圖片（可多選建立相簿）", view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
+        chooser.select_multiple = true;
+
+        var img_filter = new FileFilter();
+        img_filter.set_filter_name("圖片檔案");
+        foreach (Gdk.PixbufFormat fmt in Gdk.Pixbuf.get_formats()) {
+            foreach (string mime in fmt.get_mime_types()) {
+                img_filter.add_mime_type(mime);
+            }
+        }
+        chooser.add_filter(img_filter);
+
+        var all_filter = new FileFilter();
+        all_filter.set_filter_name("所有檔案");
+        all_filter.add_pattern("*");
+        chooser.add_filter(all_filter);
+
         chooser.response.connect((response) => {
             if (response == ResponseType.ACCEPT) {
                 var picked = new ArrayList<File>();

@@ -42,6 +42,7 @@ dep_libomemo_c = dependency('libomemo-c', disabler: true, required: get_option('
 dep_libsoup = dependency('libsoup-3.0', disabler: true, required: get_option('plugin-http-files'))
 dep_nice = dependency('nice', version: '>=0.1.15', disabler: true, required: get_option('plugin-ice'))
 dep_m = meson.get_compiler('c').find_library('m', required: false)
+dep_x11 = dependency('x11', required: false)
 dep_sqlcipher = dependency('sqlcipher', required: get_option('sqlcipher'))
 dep_libsecret = dependency('libsecret-1', required: get_option('sqlcipher'))
 if not dep_sqlcipher.found()

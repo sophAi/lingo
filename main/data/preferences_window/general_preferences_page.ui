@@ -50,6 +50,156 @@
     </child>
     <child>
       <object class="AdwPreferencesGroup">
+        <property name="title">通知快顯樣式</property>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">使用 Lingo 自訂樣式快顯</property>
+            <property name="subtitle">啟用可自訂背景色、透明度與字型的浮動快顯；關閉則改用系統 D-Bus 通知（僅套用最大筆數與顯示時間）</property>
+            <property name="activatable-widget">notif_custom_popup_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="notif_custom_popup_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="notif_bg_color_row">
+            <property name="title">快顯背景顏色</property>
+            <property name="subtitle">選擇通知快顯的背景顏色（文字顏色將自動依背景明暗調整對比）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkColorDialogButton" id="notif_bg_color_button">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="notif_style_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復預設背景色與不透明度</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="notif_bg_opacity_row">
+            <property name="title">背景不透明度 (%)</property>
+            <property name="subtitle">100% 為完全不透明，數值越低越透明（15%–100%）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">8</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkScale" id="notif_bg_opacity_scale">
+                    <property name="orientation">horizontal</property>
+                    <property name="width-request">140</property>
+                    <property name="draw-value">False</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSpinButton" id="notif_bg_opacity_spin">
+                    <property name="valign">center</property>
+                    <property name="numeric">True</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="notif_font_row">
+            <property name="title">快顯字型</property>
+            <property name="subtitle">選擇快顯通知的系統字型（支援搜尋；重設恢復系統預設）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkDropDown" id="notif_font_dropdown">
+                    <property name="valign">center</property>
+                    <property name="enable-search">True</property>
+                    <property name="width-request">220</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="notif_font_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復系統預設字型與大小</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="notif_font_size_row">
+            <property name="title">快顯字體大小 (pt)</property>
+            <property name="subtitle">0 表示使用系統預設大小（自訂範圍 8–32 pt）</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="notif_font_size_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">同時顯示最大筆數</property>
+            <property name="subtitle">從最新通知開始往前顯示，超過筆數自動移除最舊項目（1–10 筆）</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="notif_max_count_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">顯示持續時間 (秒)</property>
+            <property name="subtitle">通知從顯示到自動結束的秒數（1–60 秒；滑鼠停留於快顯上時暫停倒數）</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="notif_duration_sec_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">測試預覽快顯</property>
+            <property name="subtitle">連續點擊可立即預覽背景色、透明度、字型、最大筆數堆疊與顯示時間</property>
+            <child type="suffix">
+              <object class="GtkButton" id="notif_preview_button">
+                <property name="label">預覽通知快顯</property>
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
         <child>
           <object class="AdwActionRow">
             <property name="title" translatable="yes">_Convert Smileys to Emoji</property>
@@ -206,19 +356,33 @@
     </child>
     <child>
       <object class="AdwPreferencesGroup">
-        <property name="title">介面字型與大小</property>
+        <property name="title">介面字型與排版</property>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">經典立體風格 (Pidgin / Oxygen)</property>
+            <property name="subtitle">啟用立體按鈕、銀灰邊框與 Pidgin 彩色立體圖示；關閉則恢復現代扁平 Adwaita 風格</property>
+            <property name="activatable-widget">classic_3d_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="classic_3d_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
         <child>
           <object class="AdwActionRow">
             <property name="title">好友清單字型</property>
-            <property name="subtitle">選擇 Buddy List 使用的字型（重設以套用系統預設）</property>
+            <property name="subtitle">選擇系統字型（支援搜尋；重設恢復系統預設）</property>
             <child type="suffix">
               <object class="GtkBox">
                 <property name="orientation">horizontal</property>
                 <property name="spacing">6</property>
                 <property name="valign">center</property>
                 <child>
-                  <object class="GtkFontDialogButton" id="buddy_font_button">
+                  <object class="GtkDropDown" id="buddy_font_dropdown">
                     <property name="valign">center</property>
+                    <property name="enable-search">True</property>
+                    <property name="width-request">220</property>
                   </object>
                 </child>
                 <child>
@@ -258,8 +422,10 @@
                 <property name="spacing">6</property>
                 <property name="valign">center</property>
                 <child>
-                  <object class="GtkFontDialogButton" id="chatbox_font_button">
+                  <object class="GtkDropDown" id="chatbox_font_dropdown">
                     <property name="valign">center</property>
+                    <property name="enable-search">True</property>
+                    <property name="width-request">220</property>
                   </object>
                 </child>
                 <child>
@@ -285,6 +451,118 @@
               <object class="GtkSpinButton" id="chatbox_font_size_spin">
                 <property name="valign">center</property>
                 <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話框垂直間距 (px)</property>
+            <property name="subtitle">調整對話訊息之間的上下間距（範圍 0–24 px，預設 2 px）</property>
+            <property name="activatable-widget">chatbox_message_spacing_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="chatbox_message_spacing_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話框僅顯示最近天數</property>
+            <property name="subtitle">只限制對話視窗顯示範圍，不刪除資料庫與 XHTML 紀錄（0 表示顯示全部，1–3650 天）</property>
+            <property name="activatable-widget">chatbox_display_days_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="chatbox_display_days_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
+        <property name="title">全域快捷鍵</property>
+        <property name="description">在桌面任意視窗下按下快捷鍵即可呼叫或隱藏 Lingo 視窗（X11）</property>
+        <child>
+          <object class="AdwActionRow" id="hotkey_chatbox_row">
+            <property name="title">呼叫對話視窗 (Chatbox)</property>
+            <property name="subtitle">預設：&lt;Super&gt;p</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="hotkey_chatbox_button">
+                    <property name="label">Super+P</property>
+                    <property name="tooltip-text">點擊後按下新的快捷鍵組合</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="hotkey_chatbox_clear_button">
+                    <property name="icon-name">edit-clear-symbolic</property>
+                    <property name="tooltip-text">停用此全域快捷鍵</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="hotkey_chatbox_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復預設 (&lt;Super&gt;p)</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="hotkey_buddy_list_row">
+            <property name="title">呼叫好友清單視窗 (Buddy List)</property>
+            <property name="subtitle">預設：&lt;Super&gt;b</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="hotkey_buddy_list_button">
+                    <property name="label">Super+B</property>
+                    <property name="tooltip-text">點擊後按下新的快捷鍵組合</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="hotkey_buddy_list_clear_button">
+                    <property name="icon-name">edit-clear-symbolic</property>
+                    <property name="tooltip-text">停用此全域快捷鍵</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="hotkey_buddy_list_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復預設 (&lt;Super&gt;b)</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
               </object>
             </child>
           </object>
@@ -345,6 +623,45 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="history_logs_dir_row">
+            <property name="title">對話歷史 (XHTML) 存放資料夾</property>
+            <property name="subtitle">預設資料夾</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="history_logs_dir_open_button">
+                    <property name="icon-name">folder-open-symbolic</property>
+                    <property name="tooltip-text">開啟對話紀錄資料夾</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="history_logs_dir_choose_button">
+                    <property name="label">選擇資料夾…</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="history_logs_dir_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復預設對話紀錄資料夾</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <object class="AdwActionRow" id="backup_dir_row">
             <property name="title">備份儲存資料夾</property>
             <property name="subtitle">預設資料夾</property>
@@ -353,6 +670,16 @@
                 <property name="orientation">horizontal</property>
                 <property name="spacing">6</property>
                 <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="backup_dir_open_button">
+                    <property name="icon-name">folder-open-symbolic</property>
+                    <property name="tooltip-text">開啟備份資料夾</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
                 <child>
                   <object class="GtkButton" id="backup_dir_choose_button">
                     <property name="label">選擇資料夾…</property>
@@ -384,6 +711,18 @@
                 <style>
                   <class name="suggested-action"/>
                 </style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="restore_now_row">
+            <property name="title">從備份恢復對話紀錄</property>
+            <property name="subtitle">非破壞性合併還原，保留現有新訊息與加密金鑰狀態</property>
+            <child type="suffix">
+              <object class="GtkButton" id="restore_now_button">
+                <property name="label">選擇備份檔恢復…</property>
+                <property name="valign">center</property>
               </object>
             </child>
           </object>

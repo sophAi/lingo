@@ -114,15 +114,33 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("tray-icon", general_page, "tray-icon", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("tray-blink-new-message", general_page, "tray-blink-new-message", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("mute-sounds", general_page, "mute-sounds", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("ui-classic-3d", general_page, "ui-classic-3d", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        Dino.Ui.Application? ui_app = GLib.Application.get_default() as Dino.Ui.Application;
+        if (ui_app != null) {
+            general_page.hotkey_manager = ui_app.hotkey_manager;
+            general_page.custom_notifier = ui_app.custom_notifier;
+        }
+        settings.bind_property("notif-custom-popup", general_page, "notif-custom-popup", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-bg-color", general_page, "notif-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-bg-opacity", general_page, "notif-bg-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-font-family", general_page, "notif-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-font-size", general_page, "notif-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-max-count", general_page, "notif-max-count", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-duration-sec", general_page, "notif-duration-sec", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("hotkey-chatbox", general_page, "hotkey-chatbox", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("hotkey-buddy-list", general_page, "hotkey-buddy-list", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-font-family", general_page, "buddy-list-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-font-size", general_page, "buddy-list-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-font-family", general_page, "chatbox-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-font-size", general_page, "chatbox-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-message-spacing", general_page, "chatbox-message-spacing", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-display-days", general_page, "chatbox-display-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         general_page.maintenance_manager = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         settings.bind_property("backup-enabled", general_page, "backup-enabled", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("backup-interval-days", general_page, "backup-interval-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("backup-retention-count", general_page, "backup-retention-count", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("backup-dir", general_page, "backup-dir", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("history-logs-dir", general_page, "history-logs-dir", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("backup-include-files", general_page, "backup-include-files", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("last-backup-time", general_page, "last-backup-time", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("cleanup-auto-enabled", general_page, "cleanup-auto-enabled", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);

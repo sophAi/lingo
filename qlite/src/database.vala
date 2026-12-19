@@ -2,6 +2,11 @@ using Sqlite;
 
 namespace Qlite {
 
+public errordomain DatabaseError {
+    OPEN_FAILED,
+    KEY_FAILED
+}
+
 public class Database {
     private string file_name;
     private Sqlite.Database db;
@@ -123,6 +128,35 @@ public class Database {
         } catch (Error e) {
             error("SQLite error: %d - %s", db.errcode(), db.errmsg());
         }
+    }
+
+    public void open_readonly_with_key(string? custom_key = null, string? fallback_storage_dir_for_key = null) throws DatabaseError {
+        Sqlite.config(Config.SERIALIZED);
+        int ec = Sqlite.Database.open_v2(file_name, out db, OPEN_READONLY);
+        if (ec != Sqlite.OK) {
+            throw new DatabaseError.OPEN_FAILED("Failed to open database '%s' read-only: %d - %s", file_name, ec, db != null ? db.errmsg() : "unknown");
+        }
+#if USE_SQLCIPHER
+        string pragma_sql;
+        if (custom_key != null && custom_key.length > 0) {
+            pragma_sql = KeyProvider.format_pragma_key_sql(custom_key);
+        } else {
+            string key_lookup_path = (fallback_storage_dir_for_key != null && fallback_storage_dir_for_key.length > 0)
+                ? Path.build_filename(fallback_storage_dir_for_key, "dino.db")
+                : file_name;
+            pragma_sql = KeyProvider.get_pragma_key_sql(key_lookup_path);
+        }
+        if (db.exec(pragma_sql) != Sqlite.OK) {
+            throw new DatabaseError.KEY_FAILED("SQLCipher key setup failed for '%s': %d - %s", file_name, db.errcode(), db.errmsg());
+        }
+        if (db.exec("PRAGMA cipher_compatibility = 4;") != Sqlite.OK) {
+            throw new DatabaseError.KEY_FAILED("SQLCipher compatibility setup failed for '%s': %d - %s", file_name, db.errcode(), db.errmsg());
+        }
+        if (db.exec("SELECT count(*) FROM sqlite_master;") != Sqlite.OK) {
+            throw new DatabaseError.KEY_FAILED("SQLCipher key verification failed for '%s': %d - %s", file_name, db.errcode(), db.errmsg());
+        }
+#endif
+        this.tables = new Table[0];
     }
 
     internal int errcode() {

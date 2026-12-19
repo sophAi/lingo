@@ -51,20 +51,19 @@ public class Dino.Ui.DateSeparator : Gtk.Widget {
 
     construct {
         layout_manager = new BinLayout();
-        halign = Align.CENTER;
+        halign = Align.FILL;
         hexpand = true;
+        add_css_class("lingo-date-separator");
 
         label.add_css_class("dim-label");
         label.attributes = new Pango.AttrList();
         label.attributes.insert(Pango.attr_scale_new(Pango.Scale.SMALL));
 
-        Box box = new Box(Orientation.HORIZONTAL, 10);
+        Box box = new Box(Orientation.HORIZONTAL, 10) { halign = Align.FILL, hexpand = true };
         box.append(new Separator(Orientation.HORIZONTAL) { valign=Align.CENTER, hexpand=true });
         box.append(label);
         box.append(new Separator(Orientation.HORIZONTAL) { valign=Align.CENTER, hexpand=true });
-
-        Adw.Clamp clamp = new Adw.Clamp() { maximum_size = 300, tightening_threshold = 300, child = box, halign = Align.CENTER };
-        clamp.insert_after(this, null);
+        box.insert_after(this, null);
 
         notify["model"].connect(on_model_changed);
     }
@@ -81,10 +80,10 @@ public class Dino.Ui.DateSeparator : Gtk.Widget {
     public override void dispose() {
         if (label_text_binding != null) label_text_binding.unbind();
         label_text_binding = null;
-        var clamp = get_first_child();
-        if (clamp != null) {
-            clamp.unparent();
-            clamp.dispose();
+        var child = get_first_child();
+        if (child != null) {
+            child.unparent();
+            child.dispose();
         }
         base.dispose();
     }

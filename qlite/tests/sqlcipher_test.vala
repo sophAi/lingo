@@ -74,6 +74,28 @@ private void test_sqlcipher_roundtrip() {
     assert(raw_db.exec("PRAGMA cipher_compatibility = 4;") == Sqlite.OK);
     assert(raw_db.exec("SELECT count(*) FROM sqlite_master;") != Sqlite.OK);
 
+    // Verify open_readonly_with_key succeeds with matching key and throws KEY_FAILED on wrong key
+    try {
+        var ro_ok = new Qlite.Database(db_path, 0);
+        ro_ok.open_readonly_with_key(right_key);
+        RowIterator it = ro_ok.query_sql("SELECT body FROM notes");
+        assert(it.next());
+        assert(it.get().get_text("body", "notes") == "hello encrypted lingo");
+    } catch (Qlite.DatabaseError e) {
+        assert_not_reached();
+    }
+
+    bool got_key_failed = false;
+    try {
+        var ro_bad = new Qlite.Database(db_path, 0);
+        ro_bad.open_readonly_with_key("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+    } catch (Qlite.DatabaseError.KEY_FAILED e) {
+        got_key_failed = true;
+    } catch (Qlite.DatabaseError e) {
+        assert_not_reached();
+    }
+    assert(got_key_failed);
+
     // Clean up
     FileUtils.unlink(db_path);
     DirUtils.remove(tmp_dir);
