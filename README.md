@@ -80,6 +80,25 @@ meson test -C build --print-errorlogs
 > ./scripts/install_deps.sh --check-only
 > ```
 
+### 打包與安裝 `.deb` 套件（Linux Mint MATE 22.3）
+
+可使用 `build_deb.sh` 產出適用於 **Linux Mint 22.3（MATE / Ubuntu 24.04 Noble、`amd64`）** 的 Release `.deb` 安裝包：
+
+```bash
+# 完整清理建置、執行單元測試並打包至 dist/
+./build_deb.sh --clean
+
+# 安裝打包產出的 .deb
+sudo apt install ./dist/lingo_*.deb
+
+# 安裝後可從 MATE 應用程式選單啟動「Lingo」，或於終端機執行（亦支援 --profile 多開）
+lingo
+dino --profile alice
+```
+
+* 打包腳本會淨化 `PATH`／環境變數以避免混入外部工具鏈，透過 `dpkg-shlibdeps` 自動推算 Linux Mint 22.3 / Ubuntu 24.04 執行期相依套件，移除開發用標頭與 VAPI，完整包含 7 個外掛與 5 份 Pidgin 備援 `.wav` 音效，並宣告 `Provides/Conflicts/Replaces: dino-im`。
+* 常用選項：`--version <ver>`、`--output-dir <dir>`、`--build-dir <dir>`、`--skip-tests`、`--no-strip`、`--clean`。
+
 ---
 
 ## 專案目錄結構
@@ -92,6 +111,7 @@ meson test -C build --print-errorlogs
 | `main/` | GTK4 / libadwaita 雙視窗介面、經典立體 CSS 與 Pidgin 圖示、X11 全域快捷鍵與自訂通知快顯、自訂表情包與 GIF 動圖播放、SNI 系統匣、燈箱相簿與音效資產 |
 | `plugins/` | 模組化外掛（`omemo`、`openpgp`、`http-files`、`ice`、`rtp`、`notification-sound`、`xhtml-logger`） |
 | `scripts/` | 跨機相依檢查（`check_deps.sh`）與自動化安裝腳本（`install_deps.sh`） |
+| `build_deb.sh` | 建置並打包 Linux Mint MATE 22.3（`amd64`）專用 `.deb` 安裝套件的腳本 |
 
 ---
 
