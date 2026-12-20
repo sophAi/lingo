@@ -7,6 +7,15 @@ using Xmpp;
 
 namespace Dino.Ui {
 
+public class ChatInputSegment : Object {
+    public bool is_emoji { get; set; default = false; }
+    public string text { get; set; default = ""; }
+    public Gee.List<Xep.MessageMarkup.Span> markups { get; default = new ArrayList<Xep.MessageMarkup.Span>(); }
+    public string? emoji_file_path { get; set; default = null; }
+    public string? emoji_pack_name { get; set; default = null; }
+    public string? emoji_name { get; set; default = null; }
+}
+
 public class ChatTextViewController : Object {
 
     public signal void send_text();
@@ -149,7 +158,7 @@ public class ChatTextView : Box {
             if ((state & ModifierType.SHIFT_MASK) > 0) {
                 // Let the default handler normally insert a newline if shift was hold
                 return false;
-            } else if (text_view.buffer.text.strip() != "") {
+            } else if (has_sendable_content()) {
                 send_text();
             }
             return true;
@@ -189,6 +198,187 @@ public class ChatTextView : Box {
         }
 
         return false;
+    }
+
+    public bool insert_custom_emoji(string file_path, string pack_name, string emoji_name) {
+        try {
+            var paintable = new CustomEmojiPaintable(file_path, pack_name, emoji_name, 28);
+            TextIter iter;
+            text_view.buffer.get_iter_at_mark(out iter, text_view.buffer.get_insert());
+            text_view.buffer.insert_paintable(iter, paintable);
+            return true;
+        } catch (Error e) {
+            warning("Failed to insert custom emoji %s: %s", file_path, e.message);
+            return false;
+        }
+    }
+
+    public bool has_sendable_content() {
+        TextIter iter;
+        text_view.buffer.get_start_iter(out iter);
+        while (!iter.is_end()) {
+            if (iter.get_paintable() is CustomEmojiPaintable) {
+                return true;
+            }
+            unichar ch = iter.get_char();
+            if (ch != 0xFFFC && ch != 0 && !ch.isspace()) {
+                return true;
+            }
+            if (!iter.forward_char()) break;
+        }
+        return false;
+    }
+
+    private static void flush_text_segment(
+        Gee.List<ChatInputSegment> out_segments,
+        StringBuilder text_buf,
+        Gee.List<Xep.MessageMarkup.Span> span_buf,
+        bool preserve_whitespace
+    ) {
+        string raw = text_buf.str;
+        text_buf.truncate(0);
+        if (raw.length == 0) {
+            span_buf.clear();
+            return;
+        }
+
+        string final_text = raw;
+        int lead_trim = 0;
+        if (!preserve_whitespace) {
+            int raw_chars = raw.char_count();
+            int start_idx = 0;
+            int end_idx = raw_chars;
+            unichar ch = 0;
+            int byte_idx = 0;
+            while (start_idx < raw_chars && raw.get_next_char(ref byte_idx, out ch) && ch.isspace()) {
+                start_idx++;
+            }
+            while (end_idx > start_idx) {
+                int pos = raw.index_of_nth_char(end_idx - 1);
+                if (!raw.get_char(pos).isspace()) break;
+                end_idx--;
+            }
+            if (start_idx >= end_idx) {
+                span_buf.clear();
+                return;
+            }
+            lead_trim = start_idx;
+            int s_byte = raw.index_of_nth_char(start_idx);
+            int e_byte = (end_idx == raw_chars) ? raw.length : raw.index_of_nth_char(end_idx);
+            final_text = raw.substring(s_byte, e_byte - s_byte);
+        }
+
+        int final_chars = final_text.char_count();
+        var seg = new ChatInputSegment() {
+            is_emoji = false,
+            text = final_text
+        };
+        foreach (var sp in span_buf) {
+            int ns = int.max(0, sp.start_char - lead_trim);
+            int ne = int.min(final_chars, sp.end_char - lead_trim);
+            if (ne > ns) {
+                seg.markups.add(new Xep.MessageMarkup.Span() {
+                    types = sp.types,
+                    start_char = ns,
+                    end_char = ne
+                });
+            }
+        }
+        span_buf.clear();
+        out_segments.add(seg);
+    }
+
+    public Gee.List<ChatInputSegment> extract_segments(bool preserve_whitespace = false) {
+        var segments = new ArrayList<ChatInputSegment>();
+        var text_buf = new StringBuilder();
+        var span_buf = new ArrayList<Xep.MessageMarkup.Span>();
+        Xep.MessageMarkup.Span? current_span = null;
+        int seg_char_idx = 0;
+
+        TextIter iter;
+        text_view.buffer.get_start_iter(out iter);
+        while (!iter.is_end()) {
+            Gdk.Paintable? p = iter.get_paintable();
+            CustomEmojiPaintable? emoji = p as CustomEmojiPaintable;
+            if (emoji != null) {
+                if (current_span != null) {
+                    span_buf.add(current_span);
+                    current_span = null;
+                }
+                flush_text_segment(segments, text_buf, span_buf, preserve_whitespace);
+                seg_char_idx = 0;
+                segments.add(new ChatInputSegment() {
+                    is_emoji = true,
+                    emoji_file_path = emoji.file_path,
+                    emoji_pack_name = emoji.pack_name,
+                    emoji_name = emoji.emoji_name
+                });
+            } else {
+                unichar ch = iter.get_char();
+                if (ch != 0xFFFC && ch != 0) {
+                    var char_markups = get_markup_types_from_iter(iter);
+                    if (current_span != null && (!char_markups.contains_all(current_span.types) || !current_span.types.contains_all(char_markups))) {
+                        span_buf.add(current_span);
+                        current_span = null;
+                    }
+                    if (char_markups.size > 0) {
+                        if (current_span == null) {
+                            current_span = new Xep.MessageMarkup.Span() {
+                                types = char_markups,
+                                start_char = seg_char_idx,
+                                end_char = seg_char_idx + 1
+                            };
+                        } else {
+                            current_span.end_char = seg_char_idx + 1;
+                        }
+                    }
+                    text_buf.append_unichar(ch);
+                    seg_char_idx++;
+                }
+            }
+            if (!iter.forward_char()) break;
+        }
+        if (current_span != null) {
+            span_buf.add(current_span);
+        }
+        flush_text_segment(segments, text_buf, span_buf, preserve_whitespace);
+        return segments;
+    }
+
+    public void import_draft(Gee.List<ChatInputSegment> draft) {
+        text_view.buffer.text = "";
+        foreach (var seg in draft) {
+            if (seg.is_emoji && seg.emoji_file_path != null) {
+                insert_custom_emoji(seg.emoji_file_path, seg.emoji_pack_name ?? "custom", seg.emoji_name ?? "");
+            } else if (seg.text.length > 0) {
+                TextIter end_iter;
+                text_view.buffer.get_end_iter(out end_iter);
+                int base_offset = end_iter.get_offset();
+                text_view.buffer.insert(ref end_iter, seg.text, seg.text.length);
+                foreach (var markup in seg.markups) {
+                    foreach (var ty in markup.types) {
+                        TextTag? tag = null;
+                        switch (ty) {
+                            case Xep.MessageMarkup.SpanType.EMPHASIS:
+                                tag = italic_tag;
+                                break;
+                            case Xep.MessageMarkup.SpanType.STRONG_EMPHASIS:
+                                tag = bold_tag;
+                                break;
+                            case Xep.MessageMarkup.SpanType.DELETED:
+                                tag = strikethrough_tag;
+                                break;
+                        }
+                        if (tag != null) {
+                            TextIter s_iter, e_iter;
+                            text_view.buffer.get_iter_at_offset(out s_iter, base_offset + markup.start_char);
+                            text_view.buffer.get_iter_at_offset(out e_iter, base_offset + markup.end_char);
+                            text_view.buffer.apply_tag(tag, s_iter, e_iter);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public Gee.List<Xep.MessageMarkup.Span> get_markups() {

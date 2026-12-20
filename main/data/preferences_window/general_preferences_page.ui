@@ -216,6 +216,60 @@
     </child>
     <child>
       <object class="AdwPreferencesGroup">
+        <property name="title">自訂表情包</property>
+        <child>
+          <object class="AdwActionRow" id="custom_emoji_dir_row">
+            <property name="title">自訂表情包目錄</property>
+            <property name="subtitle">預設目錄</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="custom_emoji_dir_open_button">
+                    <property name="icon-name">folder-open-symbolic</property>
+                    <property name="tooltip-text">開啟表情包資料夾</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="custom_emoji_dir_choose_button">
+                    <property name="label">選擇…</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="custom_emoji_dir_rescan_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">重新掃描表情包目錄</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="custom_emoji_dir_reset_button">
+                    <property name="label">預設</property>
+                    <property name="tooltip-text">恢復預設路徑</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesGroup">
         <property name="title">系統匣與音效 (MATE Panel)</property>
         <child>
           <object class="AdwActionRow">

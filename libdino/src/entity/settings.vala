@@ -51,6 +51,8 @@ public class Settings : Object {
         notif_font_size_ = loaded_notif_size <= 0 ? 0 : loaded_notif_size.clamp(8, 32);
         notif_max_count_ = col_to_int_or_default("notif_max_count", 3).clamp(1, 10);
         notif_duration_sec_ = col_to_int_or_default("notif_duration_sec", 6).clamp(1, 60);
+        custom_emoji_dir_ = col_to_string_or_default("custom_emoji_dir", "");
+        custom_emoji_recent_ = col_to_string_or_default("custom_emoji_recent", "");
     }
 
     private bool col_to_bool_or_default(string key, bool def) {
@@ -432,6 +434,26 @@ public class Settings : Object {
             int v = value.clamp(1, 60);
             upsert_setting("notif_duration_sec", v.to_string());
             notif_duration_sec_ = v;
+        }
+    }
+
+    private string custom_emoji_dir_;
+    public string custom_emoji_dir {
+        get { return custom_emoji_dir_; }
+        set {
+            string v = value ?? "";
+            upsert_setting("custom_emoji_dir", v);
+            custom_emoji_dir_ = v;
+        }
+    }
+
+    private string custom_emoji_recent_;
+    public string custom_emoji_recent {
+        get { return custom_emoji_recent_; }
+        set {
+            string v = value ?? "";
+            upsert_setting("custom_emoji_recent", v);
+            custom_emoji_recent_ = v;
         }
     }
 

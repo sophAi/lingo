@@ -107,7 +107,11 @@ public class FileWidget : SizeRequestBin {
 
             FileImageWidget file_image_widget = null;
             try {
-                file_image_widget = new FileImageWidget();
+                if (file_transfer.is_sticker()) {
+                    file_image_widget = new FileImageWidget(128, 128, true);
+                } else {
+                    file_image_widget = new FileImageWidget();
+                }
                 yield file_image_widget.set_file_transfer(file_transfer);
 
                 // If the widget changed in the meanwhile, stop

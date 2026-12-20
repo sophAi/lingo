@@ -38,7 +38,7 @@ public class Dino.StatelessFileSharing : StreamInteractionModule, Object {
         stream_interactor.add_module(m);
     }
 
-    public async void create_file_transfer(Conversation conversation, Message message, string? file_sharing_id, Xep.FileMetadataElement.FileMetadata metadata, Gee.List<Xep.StatelessFileSharing.Source>? sources) {
+    public async void create_file_transfer(Conversation conversation, Message message, string? file_sharing_id, Xep.FileMetadataElement.FileMetadata metadata, Gee.List<Xep.StatelessFileSharing.Source>? sources, bool is_sticker = false, string? sticker_pack = null) {
         FileTransfer file_transfer = new FileTransfer();
         file_transfer.file_sharing_id = file_sharing_id;
         file_transfer.account = message.account;
@@ -49,6 +49,13 @@ public class Dino.StatelessFileSharing : StreamInteractionModule, Object {
         file_transfer.local_time = message.local_time;
         file_transfer.provider = SFS_PROVIDER_ID;
         file_transfer.file_metadata = metadata;
+        if (is_sticker) {
+            file_transfer.is_sticker_flag = true;
+            file_transfer.sticker_pack = sticker_pack;
+            if (file_transfer.file_name != null && !file_transfer.file_name.has_prefix("sticker_")) {
+                file_transfer.file_name = "sticker_" + file_transfer.file_name;
+            }
+        }
         file_transfer.info = message.id.to_string();
         if (sources != null) {
             file_transfer.sfs_sources = sources;
@@ -143,8 +150,10 @@ public class Dino.StatelessFileSharing : StreamInteractionModule, Object {
                         return false;
                     }
                 }
+                string? sticker_pack = Xep.Stickers.get_sticker_pack(stanza);
+                bool is_sticker = (sticker_pack != null);
                 foreach (Xep.StatelessFileSharing.FileShare file_share in file_shares) {
-                    outer.create_file_transfer(conversation, message, file_share.id, file_share.metadata, file_share.sources);
+                    outer.create_file_transfer(conversation, message, file_share.id, file_share.metadata, file_share.sources, is_sticker, sticker_pack);
                 }
                 return true;
             }

@@ -12,6 +12,7 @@ class StanzaTest : Gee.TestCase {
         add_test("attention_stanza", test_attention_stanza);
         add_test("vcard_publish_iq", test_vcard_publish_iq);
         add_test("retraction_stanza", test_retraction_stanza);
+        add_test("sticker_stanza", test_sticker_stanza);
     }
 
     private async void test_node_one(Gee.TestFinishedCallback cb) {
@@ -219,6 +220,30 @@ class StanzaTest : Gee.TestCase {
             // Normal chat message without retract node
             var normal = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT, body = "hello" };
             fail_if(Xmpp.Xep.MessageRetraction.Module.extract_retract_id(normal) != null);
+        } catch (InvalidJidError e) {
+            fail_if_reached("Unexpected InvalidJidError");
+        }
+    }
+
+    private void test_sticker_stanza() {
+        try {
+            var to = new Jid("bob@chatterboxtown.us");
+            var with_pack = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT };
+            Xmpp.Xep.Stickers.set_sticker(with_pack, "cats");
+            fail_if_not(Xmpp.Xep.Stickers.is_sticker(with_pack));
+            fail_if_not_eq_str(Xmpp.Xep.Stickers.get_sticker_pack(with_pack), "cats");
+            var node = with_pack.stanza.get_subnode("sticker", Xmpp.Xep.Stickers.NS_URI);
+            fail_if(node == null);
+            fail_if_not_eq_str(node.get_attribute("pack"), "cats");
+
+            var no_pack = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT };
+            Xmpp.Xep.Stickers.set_sticker(no_pack, null);
+            fail_if_not(Xmpp.Xep.Stickers.is_sticker(no_pack));
+            fail_if_not_eq_str(Xmpp.Xep.Stickers.get_sticker_pack(no_pack), "");
+
+            var normal = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT, body = "hi" };
+            fail_if(Xmpp.Xep.Stickers.is_sticker(normal));
+            fail_if(Xmpp.Xep.Stickers.get_sticker_pack(normal) != null);
         } catch (InvalidJidError e) {
             fail_if_reached("Unexpected InvalidJidError");
         }

@@ -17,7 +17,7 @@ public class View : Box {
 
     private StreamInteractor stream_interactor;
     private Conversation? conversation;
-    private HashMap<Conversation, string> entry_cache = new HashMap<Conversation, string>(Conversation.hash_func, Conversation.equals_func);
+    private HashMap<Conversation, Gee.List<ChatInputSegment>> entry_cache = new HashMap<Conversation, Gee.List<ChatInputSegment>>(Conversation.hash_func, Conversation.equals_func);
 
     [GtkChild] public unowned Frame frame;
     [GtkChild] public unowned Box quote_box;
@@ -28,6 +28,8 @@ public class View : Box {
     [GtkChild] public unowned Image image_button_icon;
     [GtkChild] public unowned MenuButton emoji_button;
     [GtkChild] public unowned Image emoji_button_icon;
+    [GtkChild] public unowned MenuButton sticker_button;
+    [GtkChild] public unowned Image sticker_button_icon;
     [GtkChild] public unowned Button attention_button;
     [GtkChild] public unowned Image attention_button_icon;
     [GtkChild] public unowned MenuButton encryption_button;
@@ -37,6 +39,8 @@ public class View : Box {
     [GtkChild] public unowned Label chat_input_status;
 
     public EncryptionButton encryption_widget;
+    private CustomEmojiPopover? custom_emoji_popover = null;
+    private CustomEmojiManager? emoji_manager = null;
     private Dino.Entities.Settings? app_settings = null;
     private ulong theme_notify_id = 0;
 
@@ -52,6 +56,21 @@ public class View : Box {
         chooser.closed.connect(do_focus);
 
         emoji_button.set_popover(chooser);
+
+        Dino.Ui.Application? ui_app = GLib.Application.get_default() as Dino.Ui.Application;
+        if (ui_app != null && ui_app.custom_emoji_manager != null) {
+            emoji_manager = ui_app.custom_emoji_manager;
+        } else {
+            emoji_manager = new CustomEmojiManager();
+        }
+        custom_emoji_popover = new CustomEmojiPopover(emoji_manager);
+        custom_emoji_popover.emoji_selected.connect((item) => {
+            chat_text_view.insert_custom_emoji(item.file_path, item.pack_name, item.name);
+            custom_emoji_popover.popdown();
+            do_focus();
+        });
+        custom_emoji_popover.closed.connect(do_focus);
+        sticker_button.set_popover(custom_emoji_popover);
 
         file_button.tooltip_text = Util.string_if_tooltips_active("傳送檔案");
         image_button.tooltip_text = Util.string_if_tooltips_active("插入圖片（支援多選建立相簿）");
@@ -85,16 +104,17 @@ public class View : Box {
     public void set_file_upload_active(bool active) {
         file_button.visible = active;
         image_button.visible = active;
+        sticker_button.visible = active;
         file_separator.visible = active;
     }
 
     public void initialize_for_conversation(Conversation conversation) {
-        if (this.conversation != null) entry_cache[this.conversation] = chat_text_view.text_view.buffer.text;
+        if (this.conversation != null) entry_cache[this.conversation] = chat_text_view.extract_segments(true);
         this.conversation = conversation;
 
         chat_text_view.text_view.buffer.text = "";
         if (entry_cache.has_key(conversation)) {
-            chat_text_view.text_view.buffer.text = entry_cache[conversation];
+            chat_text_view.import_draft(entry_cache[conversation]);
         }
 
         attention_button.visible = (conversation.type_ != Conversation.Type.GROUPCHAT);

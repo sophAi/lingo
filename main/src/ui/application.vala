@@ -18,6 +18,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     public TrayIconManager? tray_icon_manager = null;
     public GlobalHotkeyManager? hotkey_manager = null;
     public CustomPopupNotifier? custom_notifier = null;
+    public CustomEmojiManager? custom_emoji_manager = null;
     private FriendRequestsDialog? friend_requests_dialog = null;
     private CssProvider? classic_theme_css_provider = null;
     private CssProvider? font_css_provider = null;
@@ -63,6 +64,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             }
 
             NotificationEvents notification_events = stream_interactor.get_module(NotificationEvents.IDENTITY);
+            custom_emoji_manager = new CustomEmojiManager(settings);
             custom_notifier = new CustomPopupNotifier(stream_interactor);
             notification_events.register_notification_provider.begin(custom_notifier);
             get_notifications_dbus.begin((_, res) => {
@@ -100,6 +102,9 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
 
         shutdown.connect(() => {
+            if (custom_emoji_manager != null) {
+                custom_emoji_manager.dispose_monitor();
+            }
             if (custom_notifier != null) {
                 custom_notifier.dispose_popup();
             }

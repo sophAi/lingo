@@ -19,6 +19,11 @@ public class FileImageWidget : Widget {
     private Overlay overlay = new Overlay();
     private int max_width;
     private int max_height;
+    private bool is_sticker = false;
+    private Gdk.PixbufAnimation? gif_animation = null;
+    private Gdk.PixbufAnimationIter? gif_iter = null;
+    private FixedRatioPicture? gif_picture = null;
+    private uint gif_timeout_id = 0;
 
     private bool show_image_overlay_toolbar = false;
     private Gtk.Box image_overlay_toolbar = new Gtk.Box(Orientation.VERTICAL, 0) { halign=Align.END, valign=Align.START, margin_top=10, margin_start=10, margin_end=10, margin_bottom=10, vexpand=false, visible=false };
@@ -32,12 +37,18 @@ public class FileImageWidget : Widget {
         layout_manager = new BinLayout();
     }
 
-    public FileImageWidget(int max_width=240, int max_height=180) {
+    public FileImageWidget(int max_width=240, int max_height=180, bool is_sticker=false) {
         this.max_width = max_width;
         this.max_height = max_height;
+        this.is_sticker = is_sticker;
         this.halign = Align.START;
 
         this.add_css_class("file-image-widget");
+        if (this.is_sticker) {
+            this.add_css_class("lingo-sticker-image");
+        }
+        ((Gtk.Widget) this).map.connect(start_gif_animation);
+        ((Gtk.Widget) this).unmap.connect(stop_gif_animation);
 
         // Setup menu button overlay
         MenuButton button = new MenuButton();
@@ -156,11 +167,62 @@ public class FileImageWidget : Widget {
         }
     }
 
+    private void start_gif_animation() {
+        if (gif_animation == null || gif_iter == null || gif_picture == null) return;
+        if (!((Gtk.Widget) this).get_mapped()) return;
+        if (gif_timeout_id != 0) return;
+
+        int delay = gif_iter.get_delay_time();
+        if (delay < 0) return;
+        if (delay < 20) delay = 100;
+
+        gif_timeout_id = Timeout.add((uint) delay, () => {
+            gif_timeout_id = 0;
+            if (gif_iter == null || gif_picture == null || !((Gtk.Widget) this).get_mapped()) {
+                return Source.REMOVE;
+            }
+            gif_iter.advance(null);
+            gif_picture.paintable = Texture.for_pixbuf(gif_iter.get_pixbuf());
+            start_gif_animation();
+            return Source.REMOVE;
+        });
+    }
+
+    private void stop_gif_animation() {
+        if (gif_timeout_id != 0) {
+            Source.remove(gif_timeout_id);
+            gif_timeout_id = 0;
+        }
+    }
+
     public async void load_from_file(File file, string file_name) throws GLib.Error {
-        FixedRatioPicture image = new FixedRatioPicture() { min_width=64, min_height=64, max_width=this.max_width, max_height=this.max_height };
+        int min_dim = is_sticker ? 32 : 64;
+        string? file_path = file.get_path();
+        bool is_gif = (file_transfer != null && file_transfer.mime_type == "image/gif") || file_name.down().has_suffix(".gif");
+        if (is_gif && file_path != null) {
+            try {
+                var anim = new PixbufAnimation.from_file(file_path);
+                if (anim != null && !anim.is_static_image()) {
+                    stop_gif_animation();
+                    gif_animation = anim;
+                    gif_iter = anim.get_iter(null);
+                    FixedRatioPicture anim_image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
+                    anim_image.paintable = Texture.for_pixbuf(gif_iter.get_pixbuf());
+                    gif_picture = anim_image;
+                    stack.add_child(anim_image);
+                    stack.set_visible_child(anim_image);
+                    start_gif_animation();
+                    return;
+                }
+            } catch (Error e) {
+                debug("Failed to load GIF animation for %s: %s", file_name, e.message);
+            }
+        }
+
+        FixedRatioPicture image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
 
         // Work-around because Gtk.Picture does not apply the orientation itself
-        Gdk.Pixbuf? pixbuf = new Pixbuf.from_file(file.get_path());
+        Gdk.Pixbuf? pixbuf = new Pixbuf.from_file(file_path);
         pixbuf = pixbuf.apply_embedded_orientation();
         image.paintable = Texture.for_pixbuf(pixbuf);
 
@@ -261,6 +323,10 @@ public class FileImageWidget : Widget {
     }
 
     public override void dispose() {
+        stop_gif_animation();
+        gif_iter = null;
+        gif_animation = null;
+        gif_picture = null;
         if (overlay != null && overlay.parent != null) overlay.unparent();
         base.dispose();
     }

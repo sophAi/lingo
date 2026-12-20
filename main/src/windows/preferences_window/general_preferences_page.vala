@@ -13,6 +13,8 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public int notif_duration_sec { get; set; default = 6; }
     public CustomPopupNotifier? custom_notifier { get; set; }
     public bool convert_emojis { get; set; }
+    public string custom_emoji_dir { get; set; default = ""; }
+    public CustomEmojiManager? custom_emoji_manager { get; set; }
     public bool tray_icon { get; set; }
     public bool tray_blink_new_message { get; set; }
     public bool mute_sounds { get; set; }
@@ -68,6 +70,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned SpinButton notif_duration_sec_spin;
     [GtkChild] private unowned Button notif_preview_button;
     [GtkChild] private unowned Switch emoji_switch;
+    [GtkChild] private unowned Adw.ActionRow custom_emoji_dir_row;
+    [GtkChild] private unowned Button custom_emoji_dir_open_button;
+    [GtkChild] private unowned Button custom_emoji_dir_choose_button;
+    [GtkChild] private unowned Button custom_emoji_dir_rescan_button;
+    [GtkChild] private unowned Button custom_emoji_dir_reset_button;
     [GtkChild] private unowned Switch tray_icon_switch;
     [GtkChild] private unowned Switch tray_blink_switch;
     [GtkChild] private unowned Switch mute_sounds_switch;
@@ -126,8 +133,10 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private ulong mgr_cleanup_sig_id = 0;
     private ulong mgr_busy_sig_id = 0;
     private ulong hotkey_changed_sig_id = 0;
+    private ulong emoji_packs_changed_sig_id = 0;
     private MaintenanceManager? bound_mgr = null;
     private GlobalHotkeyManager? bound_hotkey_mgr = null;
+    private CustomEmojiManager? bound_emoji_mgr = null;
     private ViewModel.GeneralPreferencesPage? bound_model = null;
     private bool updating_font_ui = false;
     private bool updating_notif_ui = false;
@@ -196,6 +205,28 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
 
         notif_preview_button.clicked.connect(() => {
             model?.custom_notifier?.show_preview_notification();
+        });
+
+        custom_emoji_dir_open_button.clicked.connect(() => {
+            if (bound_emoji_mgr != null) {
+                bound_emoji_mgr.open_emoji_folder();
+            } else {
+                open_folder_in_system(get_current_effective_custom_emoji_dir());
+            }
+        });
+        custom_emoji_dir_choose_button.clicked.connect(on_choose_custom_emoji_dir);
+        custom_emoji_dir_rescan_button.clicked.connect(() => {
+            if (bound_emoji_mgr != null) {
+                bound_emoji_mgr.reload();
+                refresh_custom_emoji_label();
+                show_toast("已重新掃描自訂表情包目錄");
+            }
+        });
+        custom_emoji_dir_reset_button.clicked.connect(() => {
+            if (model == null) return;
+            model.custom_emoji_dir = "";
+            refresh_custom_emoji_label();
+            show_toast("已恢復預設自訂表情包目錄");
         });
 
         buddy_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
@@ -498,6 +529,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             hotkey_changed_sig_id = 0;
             bound_hotkey_mgr = null;
         }
+        if (bound_emoji_mgr != null) {
+            if (emoji_packs_changed_sig_id != 0) bound_emoji_mgr.disconnect(emoji_packs_changed_sig_id);
+            emoji_packs_changed_sig_id = 0;
+            bound_emoji_mgr = null;
+        }
         if (model != null) {
             model_bindings = new Binding[] {
                 model.bind_property("send-typing", typing_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
@@ -543,11 +579,17 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 } else if (!updating_notif_ui && (pspec.name == "notif-bg-color" || pspec.name == "notif-bg-opacity" ||
                            pspec.name == "notif-font-family" || pspec.name == "notif-font-size")) {
                     sync_notif_widgets_from_model();
+                } else if (pspec.name == "custom-emoji-dir") {
+                    refresh_custom_emoji_label();
                 }
             });
             if (model.hotkey_manager != null) {
                 bound_hotkey_mgr = model.hotkey_manager;
                 hotkey_changed_sig_id = bound_hotkey_mgr.bindings_changed.connect(refresh_hotkey_widgets);
+            }
+            if (model.custom_emoji_manager != null) {
+                bound_emoji_mgr = model.custom_emoji_manager;
+                emoji_packs_changed_sig_id = bound_emoji_mgr.packs_changed.connect(refresh_custom_emoji_label);
             }
             if (model.maintenance_manager != null) {
                 bound_mgr = model.maintenance_manager;
@@ -563,6 +605,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             sync_font_widgets_from_model();
             sync_notif_widgets_from_model();
             update_notif_style_sensitivity();
+            refresh_custom_emoji_label();
             refresh_maintenance_labels();
             refresh_hotkey_widgets();
             update_busy_sensitivity();
@@ -730,6 +773,51 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             default:
                 return false;
         }
+    }
+
+    private string get_current_effective_custom_emoji_dir() {
+        if (model != null && model.custom_emoji_dir.strip() != "") {
+            return model.custom_emoji_dir.strip();
+        }
+        return bound_emoji_mgr != null
+            ? bound_emoji_mgr.get_effective_dir()
+            : Path.build_filename(Dino.get_storage_dir(), "custom_emojis");
+    }
+
+    private void refresh_custom_emoji_label() {
+        string dir_path = get_current_effective_custom_emoji_dir();
+        if (bound_emoji_mgr != null) {
+            int pack_count = bound_emoji_mgr.get_packs().size;
+            int total = bound_emoji_mgr.get_total_emoji_count();
+            custom_emoji_dir_row.subtitle = @"$dir_path（$pack_count 個分類，$total 張表情）";
+        } else {
+            custom_emoji_dir_row.subtitle = dir_path;
+        }
+    }
+
+    private void on_choose_custom_emoji_dir() {
+        if (model == null) return;
+        var dialog = new FileDialog() {
+            title = "選擇自訂表情包目錄",
+            modal = true
+        };
+        string current_dir = get_current_effective_custom_emoji_dir();
+        if (FileUtils.test(current_dir, FileTest.IS_DIR)) {
+            dialog.initial_folder = File.new_for_path(current_dir);
+        }
+        dialog.select_folder.begin(this.get_root() as Window, null, (obj, res) => {
+            try {
+                File? folder = dialog.select_folder.end(res);
+                string? path = folder?.get_path();
+                if (path != null && path.strip().length > 0) {
+                    model.custom_emoji_dir = path.strip();
+                    refresh_custom_emoji_label();
+                    show_toast("已更新自訂表情包目錄");
+                }
+            } catch (Error e) {
+                // User cancelled
+            }
+        });
     }
 
     private void show_toast(string message) {

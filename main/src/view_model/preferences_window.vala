@@ -119,7 +119,9 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         if (ui_app != null) {
             general_page.hotkey_manager = ui_app.hotkey_manager;
             general_page.custom_notifier = ui_app.custom_notifier;
+            general_page.custom_emoji_manager = ui_app.custom_emoji_manager;
         }
+        settings.bind_property("custom-emoji-dir", general_page, "custom-emoji-dir", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-custom-popup", general_page, "notif-custom-popup", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-bg-color", general_page, "notif-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-bg-opacity", general_page, "notif-bg-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);

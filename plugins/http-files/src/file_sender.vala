@@ -186,6 +186,9 @@ public class HttpFileSender : FileSender, Object {
         if (file_transfer == null) return;
 
         Xep.StatelessFileSharing.set_sfs_element(message_stanza, file_transfer.file_sharing_id, file_transfer.file_metadata, file_transfer.sfs_sources);
+        if (file_transfer.is_sticker()) {
+            Xep.Stickers.set_sticker(message_stanza, file_transfer.sticker_pack ?? "custom");
+        }
 
         Xep.MessageProcessingHints.set_message_hint(message_stanza, Xep.MessageProcessingHints.HINT_STORE);
     }

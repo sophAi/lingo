@@ -606,3 +606,10 @@ box.dino-input-error .chat-input-status.input-status-highlight-once {
 .lingo-send-thumb {
     border-radius: 6px;
 }
+
+.lingo-sticker-image,
+.lingo-sticker-image picture {
+    background-color: transparent;
+    box-shadow: none;
+    border: none;
+}

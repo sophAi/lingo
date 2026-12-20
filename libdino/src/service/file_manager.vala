@@ -72,6 +72,14 @@ public class FileManager : StreamInteractionModule, Object {
     }
 
     public async void send_file(File file, Conversation conversation) {
+        yield send_file_internal(file, conversation, false, null);
+    }
+
+    public async void send_sticker(File file, Conversation conversation, string? sticker_pack = null) {
+        yield send_file_internal(file, conversation, true, sticker_pack);
+    }
+
+    private async void send_file_internal(File file, Conversation conversation, bool as_sticker, string? sticker_pack) {
         FileTransfer file_transfer = new FileTransfer();
         file_transfer.account = conversation.account;
         file_transfer.counterpart = conversation.counterpart;
@@ -91,7 +99,17 @@ public class FileManager : StreamInteractionModule, Object {
                 yield file_metadata_provider.fill_metadata(file, metadata);
             }
         }
+        if (as_sticker) {
+            file_transfer.is_sticker_flag = true;
+            file_transfer.sticker_pack = (sticker_pack != null && sticker_pack.strip().length > 0) ? sticker_pack.strip() : "custom";
+            if (metadata.name != null && !metadata.name.has_prefix("sticker_")) {
+                metadata.name = "sticker_" + metadata.name;
+            }
+        }
         file_transfer.file_metadata = metadata;
+        if (as_sticker) {
+            file_transfer.server_file_name = file_transfer.file_name;
+        }
 
         try {
             file_transfer.input_stream = yield file.read_async();

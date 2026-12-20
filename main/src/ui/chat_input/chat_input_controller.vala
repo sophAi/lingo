@@ -145,6 +145,29 @@ public class ChatInputController : Object {
             return;
         }
 
+        var segments = chat_input.chat_text_view.extract_segments(false);
+        if (segments.size == 0) return;
+
+        bool has_emoji = false;
+        foreach (var seg in segments) {
+            if (seg.is_emoji) {
+                has_emoji = true;
+                break;
+            }
+        }
+
+        if (has_emoji) {
+            Conversation target_conv = conversation;
+            int quote_id = quoted_content_item != null ? quoted_content_item.id : 0;
+
+            chat_input.chat_text_view.text_view.buffer.text = "";
+            chat_input.unset_quoted_message();
+            quoted_content_item = null;
+
+            send_segments_sequentially.begin(target_conv, segments, quote_id);
+            return;
+        }
+
         string text = chat_input.chat_text_view.text_view.buffer.text;
         ContentItem? quoted_content_item_bak = quoted_content_item;
         var markups = chat_input.chat_text_view.get_markups();
@@ -212,6 +235,38 @@ public class ChatInputController : Object {
         }
 
         Dino.send_message(conversation, text, quoted_content_item_bak != null ? quoted_content_item_bak.id : 0, null, markups);
+    }
+
+    private async void send_segments_sequentially(Conversation target_conv, Gee.List<ChatInputSegment> segments, int quote_id) {
+        int pending_quote_id = quote_id;
+        FileManager file_manager = stream_interactor.get_module(FileManager.IDENTITY);
+        Dino.Ui.Application? ui_app = GLib.Application.get_default() as Dino.Ui.Application;
+
+        foreach (var seg in segments) {
+            if (!seg.is_emoji) {
+                Dino.send_message(target_conv, seg.text, pending_quote_id, null, seg.markups);
+                pending_quote_id = 0;
+                Timeout.add(60, () => {
+                    send_segments_sequentially.callback();
+                    return Source.REMOVE;
+                });
+                yield;
+            } else if (seg.emoji_file_path != null) {
+                if (!FileUtils.test(seg.emoji_file_path, FileTest.IS_REGULAR)) {
+                    continue;
+                }
+                bool can_upload = yield file_manager.is_upload_available(target_conv);
+                if (!can_upload) {
+                    status_description_label.use_markup = false;
+                    status_description_label.label = "伺服器不支援檔案上傳，無法送出自訂表情";
+                    chat_input.highlight_state_description();
+                    continue;
+                }
+                ui_app?.custom_emoji_manager?.record_recent(seg.emoji_file_path);
+                File file = File.new_for_path(seg.emoji_file_path);
+                yield file_manager.send_sticker(file, target_conv, seg.emoji_pack_name);
+            }
+        }
     }
 
     private void trigger_attention(string? body) {

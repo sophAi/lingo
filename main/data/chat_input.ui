@@ -137,6 +137,34 @@
                     </object>
                 </child>
                 <child>
+                    <object class="GtkMenuButton" id="sticker_button">
+                        <property name="has-frame">False</property>
+                        <property name="tooltip-text">插入自訂表情包（點選加入輸入框，按 Enter 送出）</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                        </style>
+                        <property name="child">
+                            <object class="GtkBox">
+                                <property name="orientation">horizontal</property>
+                                <property name="spacing">4</property>
+                                <child>
+                                    <object class="GtkImage" id="sticker_button_icon">
+                                        <property name="icon-name">face-smile-big-symbolic</property>
+                                        <property name="pixel-size">16</property>
+                                    </object>
+                                </child>
+                                <child>
+                                    <object class="GtkLabel">
+                                        <property name="label">表情包(_E)</property>
+                                        <property name="use-underline">True</property>
+                                    </object>
+                                </child>
+                            </object>
+                        </property>
+                    </object>
+                </child>
+                <child>
                     <object class="GtkSeparator">
                         <property name="orientation">vertical</property>
                     </object>

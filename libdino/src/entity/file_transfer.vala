@@ -75,6 +75,12 @@ public class FileTransfer : Object {
 
     // This value is not persisted
     public int64 transferred_bytes { get; set; }
+    public bool is_sticker_flag { get; set; default = false; }
+    public string? sticker_pack { get; set; default = null; }
+
+    public bool is_sticker() {
+        return is_sticker_flag || (file_name != null && file_name.has_prefix("sticker_"));
+    }
 
     public Xep.FileMetadataElement.FileMetadata file_metadata {
         owned get {

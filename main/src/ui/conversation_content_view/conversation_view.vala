@@ -800,7 +800,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
 
     private static bool is_album_image_item(Plugins.MetaConversationItem item) {
         FileMetaItem? fm = item as FileMetaItem;
-        return fm != null && fm.is_image_transfer();
+        return fm != null && fm.is_image_transfer() && !fm.file_transfer.is_sticker();
     }
 
     private static bool can_group_album(FileMetaItem prev, FileMetaItem curr) {
