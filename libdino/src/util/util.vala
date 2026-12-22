@@ -84,13 +84,13 @@ public class SearchPathGenerator {
         return search_paths;
     }
 
-    public string? find_sound_file(string filename, string system_dir = "/usr/share/sounds/purple") {
+    public string? find_sound_file(string filename, string system_dir = "/usr/share/sounds/purple", string subdir = "purple") {
         string sys_candidate = Path.build_filename(system_dir, filename);
         if (FileUtils.test(sys_candidate, FileTest.IS_REGULAR)) {
             return sys_candidate;
         }
 
-        string user_candidate = Path.build_filename(Environment.get_user_data_dir(), "dino", "sounds", "purple", filename);
+        string user_candidate = Path.build_filename(Environment.get_user_data_dir(), "dino", "sounds", subdir, filename);
         if (FileUtils.test(user_candidate, FileTest.IS_REGULAR)) {
             return user_candidate;
         }
@@ -102,8 +102,8 @@ public class SearchPathGenerator {
         if (resolved_exec != null) {
             string dirname = Path.get_dirname(resolved_exec);
             string[] rel_candidates = {
-                Path.build_filename(dirname, "..", "..", "main", "data", "sounds", "purple", filename),
-                Path.build_filename(dirname, "..", "main", "data", "sounds", "purple", filename)
+                Path.build_filename(dirname, "..", "..", "main", "data", "sounds", subdir, filename),
+                Path.build_filename(dirname, "..", "main", "data", "sounds", subdir, filename)
             };
             foreach (string cand in rel_candidates) {
                 if (FileUtils.test(cand, FileTest.IS_REGULAR)) {
@@ -111,7 +111,7 @@ public class SearchPathGenerator {
                 }
             }
             if (Path.get_basename(dirname) == "bin") {
-                string prefix_cand = Path.build_filename(Path.get_dirname(dirname), "share", "dino", "sounds", "purple", filename);
+                string prefix_cand = Path.build_filename(Path.get_dirname(dirname), "share", "dino", "sounds", subdir, filename);
                 if (FileUtils.test(prefix_cand, FileTest.IS_REGULAR)) {
                     return prefix_cand;
                 }
@@ -119,9 +119,9 @@ public class SearchPathGenerator {
         }
 
         string[] fallback_candidates = {
-            Path.build_filename("main", "data", "sounds", "purple", filename),
-            Path.build_filename("/usr", "local", "share", "dino", "sounds", "purple", filename),
-            Path.build_filename("/usr", "share", "dino", "sounds", "purple", filename)
+            Path.build_filename("main", "data", "sounds", subdir, filename),
+            Path.build_filename("/usr", "local", "share", "dino", "sounds", subdir, filename),
+            Path.build_filename("/usr", "share", "dino", "sounds", subdir, filename)
         };
         foreach (string cand in fallback_candidates) {
             if (FileUtils.test(cand, FileTest.IS_REGULAR)) {

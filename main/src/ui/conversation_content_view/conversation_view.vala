@@ -36,6 +36,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private Gee.List<Widget> widget_order = new Gee.ArrayList<Widget>();
     private ContentProvider content_populator;
     private SubscriptionNotitication subscription_notification;
+    private ChatStatePopulator? chat_state_populator = null;
+    private DateSeparatorPopulator? date_separator_populator = null;
+    private UnreadIndicatorPopulator? unread_indicator_populator = null;
+    private Gee.List<Plugins.ConversationAdditionPopulator> local_addition_populators = new ArrayList<Plugins.ConversationAdditionPopulator>();
     private MaintenanceManager? maintenance_mgr = null;
     private ulong maintenance_cleaned_id = 0;
     private ulong maintenance_restored_id = 0;
@@ -43,6 +47,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private ulong item_retracted_id = 0;
     private Dino.Entities.Settings? app_settings = null;
     private ulong display_days_notify_id = 0;
+    private ulong message_style_notify_id = 0;
     private bool show_older_history_override = false;
 
     private double? was_value;
@@ -118,9 +123,12 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         remove_meta_notification.connect(on_remove_meta_notification);
 
         Application app = GLib.Application.get_default() as Application;
-        app.plugin_registry.register_conversation_addition_populator(new ChatStatePopulator(stream_interactor));
-        app.plugin_registry.register_conversation_addition_populator(new DateSeparatorPopulator(stream_interactor));
-        app.plugin_registry.register_conversation_addition_populator(new UnreadIndicatorPopulator(stream_interactor));
+        chat_state_populator = new ChatStatePopulator(stream_interactor);
+        date_separator_populator = new DateSeparatorPopulator(stream_interactor);
+        unread_indicator_populator = new UnreadIndicatorPopulator(stream_interactor);
+        local_addition_populators.add(chat_state_populator);
+        local_addition_populators.add(date_separator_populator);
+        local_addition_populators.add(unread_indicator_populator);
 
         maintenance_mgr = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         if (maintenance_mgr != null) {
@@ -134,6 +142,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         app_settings = app.settings;
         if (app_settings != null) {
             display_days_notify_id = app_settings.notify["chatbox-display-days"].connect(on_chatbox_display_days_changed);
+            message_style_notify_id = app_settings.notify["chatbox-message-style"].connect(on_chatbox_message_style_changed);
         }
 
         // Rather than connecting to the leave event of the main_event_box directly,
@@ -164,7 +173,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         return this;
     }
 
-    ~ConversationView() {
+    public void cleanup() {
         if (maintenance_mgr != null && maintenance_cleaned_id != 0) {
             maintenance_mgr.disconnect(maintenance_cleaned_id);
             maintenance_cleaned_id = 0;
@@ -178,9 +187,51 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             item_retracted_id = 0;
         }
         if (app_settings != null && display_days_notify_id != 0) {
-            app_settings.disconnect(display_days_notify_id);
+            if (SignalHandler.is_connected(app_settings, display_days_notify_id)) {
+                app_settings.disconnect(display_days_notify_id);
+            }
             display_days_notify_id = 0;
         }
+        if (app_settings != null && message_style_notify_id != 0) {
+            if (SignalHandler.is_connected(app_settings, message_style_notify_id)) {
+                app_settings.disconnect(message_style_notify_id);
+            }
+            message_style_notify_id = 0;
+        }
+
+        Dino.Application? app = GLib.Application.get_default() as Dino.Application;
+        if (this.conversation != null) {
+            foreach (Plugins.ConversationAdditionPopulator populator in local_addition_populators) {
+                populator.close(this.conversation);
+            }
+            if (app != null) {
+                foreach (Plugins.ConversationItemPopulator populator in app.plugin_registry.conversation_addition_populators) {
+                    populator.close(this.conversation);
+                }
+                foreach (Plugins.NotificationPopulator populator in app.plugin_registry.notification_populators) {
+                    populator.close(this.conversation);
+                }
+            }
+        }
+        if (chat_state_populator != null) {
+            chat_state_populator.cleanup();
+        }
+        if (unread_indicator_populator != null) {
+            unread_indicator_populator.cleanup();
+        }
+        local_addition_populators.clear();
+        if (content_populator != null) {
+            content_populator.uninit();
+        }
+        if (subscription_notification != null) {
+            subscription_notification.cleanup();
+        }
+        clear();
+        this.conversation = null;
+    }
+
+    ~ConversationView() {
+        cleanup();
     }
 
     private DateTime? get_active_history_cutoff() {
@@ -218,6 +269,15 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         if (this.conversation == null) return;
         Conversation active_conv = this.conversation;
         show_older_history_override = false;
+        clear();
+        initialize_for_conversation_(active_conv);
+        display_latest();
+        at_current_content = true;
+    }
+
+    private void on_chatbox_message_style_changed() {
+        if (this.conversation == null) return;
+        Conversation active_conv = this.conversation;
         clear();
         initialize_for_conversation_(active_conv);
         display_latest();
@@ -340,7 +400,8 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         int h = 0;
         Widget? w = null;
         foreach (Plugins.MetaConversationItem item in meta_items) {
-            Widget widget = widgets[item];
+            Widget? widget = widgets[item];
+            if (widget == null || !widget.visible) continue;
             h += widget.get_allocated_height() + widget.margin_top + widget.margin_bottom;
             if (h >= y) {
                 w = widget;
@@ -348,7 +409,9 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             }
         };
 
-        if (currently_highlighted != null) currently_highlighted.remove_css_class("highlight");
+        if (currently_highlighted != null) {
+            currently_highlighted.remove_css_class("highlight");
+        }
 
         currently_highlighted = null;
         current_meta_item = null;
@@ -526,11 +589,14 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         // Deinitialize old conversation
         Dino.Application app = Dino.Application.get_default();
         if (this.conversation != null) {
+            foreach (Plugins.ConversationAdditionPopulator populator in local_addition_populators) {
+                populator.close(this.conversation);
+            }
             foreach (Plugins.ConversationItemPopulator populator in app.plugin_registry.conversation_addition_populators) {
-                populator.close(conversation);
+                populator.close(this.conversation);
             }
             foreach (Plugins.NotificationPopulator populator in app.plugin_registry.notification_populators) {
-                populator.close(conversation);
+                populator.close(this.conversation);
             }
         }
 
@@ -541,6 +607,9 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         history_limit_box.visible = false;
 
         // Init for new conversation
+        foreach (Plugins.ConversationAdditionPopulator populator in local_addition_populators) {
+            populator.init(conversation, this, Plugins.WidgetType.GTK4);
+        }
         foreach (Plugins.ConversationItemPopulator populator in app.plugin_registry.conversation_addition_populators) {
             populator.init(conversation, this, Plugins.WidgetType.GTK4);
         }
@@ -605,6 +674,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
                 currently_highlighted = null;
             }
             current_meta_item = null;
+            message_actions = null;
             message_menu_box.visible = false;
         }
         if (skeleton != null) {
@@ -617,7 +687,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
                 content_items.remove((ContentMetaItem)item);
             }
             meta_items.remove(item);
-            skeleton.dispose();
+            skeleton.cleanup();
         }
 
         if (upper_item != null && item_item_skeletons.has_key(upper_item)) {
@@ -690,14 +760,12 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         // If an item from the past was added, add everything between that item and the (post-)first present item
         if (index == 0) {
             Dino.Application app = Dino.Application.get_default();
-            if (widget_order.size == 1) {
-                foreach (Plugins.ConversationAdditionPopulator populator in app.plugin_registry.conversation_addition_populators) {
-                    populator.populate_timespan(conversation, item.time, new DateTime.now_utc());
-                }
-            } else {
-                foreach (Plugins.ConversationAdditionPopulator populator in app.plugin_registry.conversation_addition_populators) {
-                    populator.populate_timespan(conversation, item.time, meta_items.higher(item).time);
-                }
+            DateTime end_time = (widget_order.size == 1) ? new DateTime.now_utc() : meta_items.higher(item).time;
+            foreach (Plugins.ConversationAdditionPopulator populator in local_addition_populators) {
+                populator.populate_timespan(conversation, item.time, end_time);
+            }
+            foreach (Plugins.ConversationAdditionPopulator populator in app.plugin_registry.conversation_addition_populators) {
+                populator.populate_timespan(conversation, item.time, end_time);
             }
         }
         return item_skeleton.get_widget();
@@ -893,23 +961,26 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             album_regroup_idle_id = 0;
         }
         album_widgets.clear();
+        currently_highlighted = null;
+        current_meta_item = null;
+        message_actions = null;
+        message_menu_box.visible = false;
         was_upper = null;
         was_page_size = null;
+        foreach (var skeleton in item_item_skeletons.values) {
+            skeleton.cleanup();
+        }
+        item_item_skeletons.clear();
+        foreach (Widget widget in widgets.values) {
+            widget.unparent();
+        }
+        widgets.clear();
         foreach (var item in content_items) {
             item.dispose();
         }
         content_items.clear();
         meta_items.clear();
         widget_order.clear();
-        foreach (var skeleton in item_item_skeletons.values) {
-            skeleton.dispose();
-        }
-        item_item_skeletons.clear();
-        foreach (Widget widget in widgets.values) {
-            widget.unparent();
-            widget.dispose();
-        }
-        widgets.clear();
 
         Widget? notification = notifications.get_first_child();
         while (notification != null) {

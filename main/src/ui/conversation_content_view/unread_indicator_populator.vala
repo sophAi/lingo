@@ -13,24 +13,26 @@ namespace Dino.Ui.ConversationSummary {
         private StreamInteractor stream_interactor;
         private Conversation? current_conversation;
         private UnreadIndicatorItem? unread_indicator = null;
-        Plugins.ConversationItemCollection item_collection = null;
+        Plugins.ConversationItemCollection? item_collection = null;
+        private ulong focused_out_id = 0;
+        private ulong new_item_id = 0;
 
         public UnreadIndicatorPopulator(StreamInteractor stream_interactor) {
             this.stream_interactor = stream_interactor;
 
-            stream_interactor.get_module(ChatInteraction.IDENTITY).focused_out.connect(() => {
+            focused_out_id = stream_interactor.get_module(ChatInteraction.IDENTITY).focused_out.connect(() => {
                 update_unread_indicator();
             });
 
-            stream_interactor.get_module(ContentItemStore.IDENTITY).new_item.connect(() => {
-                if (!stream_interactor.get_module(ChatInteraction.IDENTITY).is_active_focus(current_conversation)) {
+            new_item_id = stream_interactor.get_module(ContentItemStore.IDENTITY).new_item.connect(() => {
+                if (current_conversation != null && !stream_interactor.get_module(ChatInteraction.IDENTITY).is_active_focus(current_conversation)) {
                     update_unread_indicator();
                 }
             });
         }
 
         private void update_unread_indicator() {
-            if (current_conversation == null) return;
+            if (current_conversation == null || item_collection == null) return;
 
             ContentItem? read_up_to_item = stream_interactor.get_module(ContentItemStore.IDENTITY).get_item_by_id(current_conversation, current_conversation.read_up_to_item);
             int current_num_unread = stream_interactor.get_module(ChatInteraction.IDENTITY).get_num_unread(current_conversation);
@@ -55,7 +57,27 @@ namespace Dino.Ui.ConversationSummary {
             update_unread_indicator();
         }
 
-        public void close(Conversation conversation) { }
+        public void close(Conversation conversation) {
+            current_conversation = null;
+            item_collection = null;
+            unread_indicator = null;
+        }
+
+        public void cleanup() {
+            if (stream_interactor != null) {
+                if (focused_out_id != 0) {
+                    stream_interactor.get_module(ChatInteraction.IDENTITY).disconnect(focused_out_id);
+                    focused_out_id = 0;
+                }
+                if (new_item_id != 0) {
+                    stream_interactor.get_module(ContentItemStore.IDENTITY).disconnect(new_item_id);
+                    new_item_id = 0;
+                }
+            }
+            current_conversation = null;
+            item_collection = null;
+            unread_indicator = null;
+        }
 
         public void populate_timespan(Conversation conversation, DateTime after, DateTime before) { }
     }

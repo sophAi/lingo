@@ -46,6 +46,7 @@ public class ChatTextView : Box {
     public ScrolledWindow scrolled_window = new ScrolledWindow() { propagate_natural_height=true, max_content_height=300, hexpand=true };
     public TextView text_view = new TextView() { hexpand=true, wrap_mode=Gtk.WrapMode.WORD_CHAR, valign=Align.CENTER, margin_top=7, margin_bottom=7 };
     private int vscrollbar_min_height;
+    private int min_rows = 1;
     private uint wait_queue_resize;
     private SmileyConverter smiley_converter;
 
@@ -121,9 +122,28 @@ public class ChatTextView : Box {
         }
     }
 
+    public void set_min_rows(int rows) {
+        min_rows = rows.clamp(1, 10);
+        text_view.valign = (min_rows > 1) ? Align.FILL : Align.CENTER;
+
+        int line_h = 20;
+        Pango.Context? pctx = text_view.get_pango_context();
+        if (pctx != null) {
+            Pango.FontMetrics? metrics = pctx.get_metrics(null, null);
+            if (metrics != null) {
+                line_h = int.max(18, (int) Math.ceil((double) (metrics.get_ascent() + metrics.get_descent()) / Pango.SCALE));
+            }
+        }
+        int min_h = min_rows * line_h + text_view.margin_top + text_view.margin_bottom;
+        scrolled_window.min_content_height = min_h;
+        scrolled_window.max_content_height = int.max(300, min_h + 4 * line_h);
+        on_upper_notify();
+    }
+
     private void on_upper_notify() {
         // hack. otherwise the textview would only show the last row(s) when entering a new row on some systems.
-        scrolled_window.height_request = int.min(scrolled_window.max_content_height, (int) scrolled_window.vadjustment.upper + text_view.margin_top + text_view.margin_bottom);
+        int content_h = int.min(scrolled_window.max_content_height, (int) scrolled_window.vadjustment.upper + text_view.margin_top + text_view.margin_bottom);
+        scrolled_window.height_request = int.max(scrolled_window.min_content_height, content_h);
         scrolled_window.vadjustment.page_size = double.min(scrolled_window.height_request - (text_view.margin_top + text_view.margin_bottom), scrolled_window.vadjustment.upper);
 
         // hack for vscrollbar not requiring space and making textview higher //TODO doesn't resize immediately

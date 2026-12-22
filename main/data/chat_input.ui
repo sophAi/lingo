@@ -11,46 +11,14 @@
             <object class="GtkBox" id="toolbar_box">
                 <property name="orientation">horizontal</property>
                 <property name="spacing">2</property>
-                <property name="margin_start">14</property>
-                <property name="margin_end">14</property>
+                <property name="margin_start">4</property>
+                <property name="margin_end">4</property>
                 <style>
                     <class name="lingo-chat-toolbar"/>
                 </style>
                 <child>
-                    <object class="GtkMenuButton" id="encryption_button">
-                        <property name="has-frame">False</property>
-                        <property name="tooltip-text">加密模式設定</property>
-                        <style>
-                            <class name="flat"/>
-                            <class name="dino-chatinput-button"/>
-                        </style>
-                        <property name="child">
-                            <object class="GtkBox">
-                                <property name="orientation">horizontal</property>
-                                <property name="spacing">4</property>
-                                <child>
-                                    <object class="GtkImage" id="encryption_button_icon">
-                                        <property name="icon-name">changes-allow-symbolic</property>
-                                        <property name="pixel-size">16</property>
-                                    </object>
-                                </child>
-                                <child>
-                                    <object class="GtkLabel" id="encryption_button_label">
-                                        <property name="label">明文</property>
-                                    </object>
-                                </child>
-                            </object>
-                        </property>
-                    </object>
-                </child>
-                <child>
-                    <object class="GtkSeparator" id="file_separator">
-                        <property name="orientation">vertical</property>
-                    </object>
-                </child>
-                <child>
                     <object class="GtkButton" id="file_button">
-                        <property name="tooltip-text">傳送檔案</property>
+                        <property name="tooltip-text">插入檔案或圖片（支援多選，圖片自動預覽／建立相簿）</property>
                         <style>
                             <class name="flat"/>
                             <class name="dino-chatinput-button"/>
@@ -68,8 +36,7 @@
                                 </child>
                                 <child>
                                     <object class="GtkLabel">
-                                        <property name="label">傳檔(_F)</property>
-                                        <property name="use-underline">True</property>
+                                        <property name="label">插入</property>
                                     </object>
                                 </child>
                             </object>
@@ -77,41 +44,14 @@
                     </object>
                 </child>
                 <child>
-                    <object class="GtkButton" id="image_button">
-                        <property name="tooltip-text">插入圖片（支援多選建立相簿）</property>
-                        <style>
-                            <class name="flat"/>
-                            <class name="dino-chatinput-button"/>
-                        </style>
-                        <property name="child">
-                            <object class="GtkBox">
-                                <property name="orientation">horizontal</property>
-                                <property name="spacing">4</property>
-                                <child>
-                                    <object class="GtkImage" id="image_button_icon">
-                                        <property name="icon-name">insert-image-symbolic</property>
-                                        <property name="pixel-size">16</property>
-                                    </object>
-                                </child>
-                                <child>
-                                    <object class="GtkLabel">
-                                        <property name="label">貼圖(_I)</property>
-                                        <property name="use-underline">True</property>
-                                    </object>
-                                </child>
-                            </object>
-                        </property>
-                    </object>
-                </child>
-                <child>
-                    <object class="GtkSeparator">
+                    <object class="GtkSeparator" id="file_separator">
                         <property name="orientation">vertical</property>
                     </object>
                 </child>
                 <child>
                     <object class="GtkMenuButton" id="emoji_button">
                         <property name="has-frame">False</property>
-                        <property name="tooltip-text">插入表情符號</property>
+                        <property name="tooltip-text">插入表情與表情包</property>
                         <style>
                             <class name="flat"/>
                             <class name="dino-chatinput-button"/>
@@ -128,36 +68,7 @@
                                 </child>
                                 <child>
                                     <object class="GtkLabel">
-                                        <property name="label">表情(_S)</property>
-                                        <property name="use-underline">True</property>
-                                    </object>
-                                </child>
-                            </object>
-                        </property>
-                    </object>
-                </child>
-                <child>
-                    <object class="GtkMenuButton" id="sticker_button">
-                        <property name="has-frame">False</property>
-                        <property name="tooltip-text">插入自訂表情包（點選加入輸入框，按 Enter 送出）</property>
-                        <style>
-                            <class name="flat"/>
-                            <class name="dino-chatinput-button"/>
-                        </style>
-                        <property name="child">
-                            <object class="GtkBox">
-                                <property name="orientation">horizontal</property>
-                                <property name="spacing">4</property>
-                                <child>
-                                    <object class="GtkImage" id="sticker_button_icon">
-                                        <property name="icon-name">face-smile-big-symbolic</property>
-                                        <property name="pixel-size">16</property>
-                                    </object>
-                                </child>
-                                <child>
-                                    <object class="GtkLabel">
-                                        <property name="label">表情包(_E)</property>
-                                        <property name="use-underline">True</property>
+                                        <property name="label">表情</property>
                                     </object>
                                 </child>
                             </object>
@@ -192,8 +103,39 @@
                                 </child>
                                 <child>
                                     <object class="GtkLabel">
-                                        <property name="label">注意！(_A)</property>
-                                        <property name="use-underline">True</property>
+                                        <property name="label">注意！</property>
+                                    </object>
+                                </child>
+                            </object>
+                        </property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkSeparator" id="attention_separator">
+                        <property name="orientation">vertical</property>
+                    </object>
+                </child>
+                <child>
+                    <object class="GtkMenuButton" id="encryption_button">
+                        <property name="has-frame">False</property>
+                        <property name="tooltip-text">加密模式設定</property>
+                        <style>
+                            <class name="flat"/>
+                            <class name="dino-chatinput-button"/>
+                        </style>
+                        <property name="child">
+                            <object class="GtkBox">
+                                <property name="orientation">horizontal</property>
+                                <property name="spacing">4</property>
+                                <child>
+                                    <object class="GtkImage" id="encryption_button_icon">
+                                        <property name="icon-name">changes-allow-symbolic</property>
+                                        <property name="pixel-size">16</property>
+                                    </object>
+                                </child>
+                                <child>
+                                    <object class="GtkLabel" id="encryption_button_label">
+                                        <property name="label">明文</property>
                                     </object>
                                 </child>
                             </object>
@@ -205,24 +147,12 @@
                         <property name="hexpand">True</property>
                     </object>
                 </child>
-                <child>
-                    <object class="GtkButton" id="transparency_button">
-                        <property name="icon-name">view-reveal-symbolic</property>
-                        <property name="action-name">app.toggle_transparency</property>
-                        <property name="tooltip-text">切換視窗半透明</property>
-                        <style>
-                            <class name="flat"/>
-                            <class name="dino-chatinput-button"/>
-                            <class name="image-button"/>
-                        </style>
-                    </object>
-                </child>
             </object>
         </child>
         <child>
             <object class="GtkFrame" id="frame">
-                <property name="margin_start">14</property>
-                <property name="margin_end">14</property>
+                <property name="margin_start">4</property>
+                <property name="margin_end">4</property>
                 <property name="child">
                     <object class="GtkBox" id="outer_box">
                         <child>
@@ -231,16 +161,16 @@
                                 <property name="hexpand">True</property>
                                 <child>
                                     <object class="GtkBox" id="quote_box">
-                                        <property name="margin_top">10</property>
-                                        <property name="margin_start">10</property>
-                                        <property name="margin_end">10</property>
+                                        <property name="margin_top">6</property>
+                                        <property name="margin_start">6</property>
+                                        <property name="margin_end">6</property>
                                         <property name="visible">False</property>
                                     </object>
                                 </child>
                                 <child>
                                     <object class="DinoUiChatTextView" id="chat_text_view">
-                                        <property name="margin_start">7</property>
-                                        <property name="margin_end">7</property>
+                                        <property name="margin_start">4</property>
+                                        <property name="margin_end">4</property>
                                     </object>
                                 </child>
                             </object>
@@ -253,8 +183,8 @@
             <object class="GtkLabel" id="chat_input_status">
                 <property name="xalign">0</property>
                 <property name="margin_bottom">3</property>
-                <property name="margin_start">14</property>
-                <property name="margin_end">14</property>
+                <property name="margin_start">4</property>
+                <property name="margin_end">4</property>
                 <property name="wrap">True</property>
                 <attributes>
                     <attribute name="scale" value="0.8"></attribute>

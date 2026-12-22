@@ -35,10 +35,13 @@ public class Settings : Object {
         sound_new_message_ = col_to_bool_or_default("sound_new_message", true);
         sound_buddy_online_ = col_to_bool_or_default("sound_buddy_online", true);
         sound_attention_ = col_to_bool_or_default("sound_attention", true);
+        sound_call_ringtone_ = col_to_bool_or_default("sound_call_ringtone", true);
         sound_when_focused_ = col_to_bool_or_default("sound_when_focused", false);
         omemo_auto_fallback_ = col_to_bool_or_default("omemo_auto_fallback", true);
         hide_offline_buddies_ = col_to_bool_or_default("hide_offline_buddies", false);
         chatbox_message_spacing_ = col_to_int_or_default("chatbox_message_spacing", 2);
+        chatbox_message_style_ = normalize_chatbox_message_style(col_to_string_or_default("chatbox_message_style", "pidgin"));
+        chatbox_bubble_meta_font_size_ = col_to_int_or_default("chatbox_bubble_meta_font_size", 9).clamp(6, 20);
         chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 0);
         ui_classic_3d_ = col_to_bool_or_default("ui_classic_3d", true);
         hotkey_chatbox_ = col_to_string_or_default("hotkey_chatbox", "<Super>p");
@@ -51,8 +54,18 @@ public class Settings : Object {
         notif_font_size_ = loaded_notif_size <= 0 ? 0 : loaded_notif_size.clamp(8, 32);
         notif_max_count_ = col_to_int_or_default("notif_max_count", 3).clamp(1, 10);
         notif_duration_sec_ = col_to_int_or_default("notif_duration_sec", 6).clamp(1, 60);
+        notif_position_ = normalize_notif_position(col_to_string_or_default("notif_position", "bottom-right"));
+        notif_monitor_ = col_to_string_or_default("notif_monitor", "");
+        buddy_list_bg_color_ = col_to_string_or_default("buddy_list_bg_color", "");
+        buddy_list_opacity_ = col_to_int_or_default("buddy_list_opacity", 100).clamp(20, 100);
+        chatbox_bg_color_ = col_to_string_or_default("chatbox_bg_color", "");
+        chatbox_opacity_ = col_to_int_or_default("chatbox_opacity", 100).clamp(20, 100);
+        chatbox_input_bg_color_ = col_to_string_or_default("chatbox_input_bg_color", "");
+        chatbox_input_opacity_ = col_to_int_or_default("chatbox_input_opacity", 100).clamp(20, 100);
+        chatbox_input_rows_ = col_to_int_or_default("chatbox_input_rows", 1).clamp(1, 10);
         custom_emoji_dir_ = col_to_string_or_default("custom_emoji_dir", "");
         custom_emoji_recent_ = col_to_string_or_default("custom_emoji_recent", "");
+        custom_emoji_preview_size_ = col_to_int_or_default("custom_emoji_preview_size", 64).clamp(40, 160);
     }
 
     private bool col_to_bool_or_default(string key, bool def) {
@@ -323,6 +336,12 @@ public class Settings : Object {
         set { upsert_setting("sound_attention", value.to_string()); sound_attention_ = value; }
     }
 
+    private bool sound_call_ringtone_;
+    public bool sound_call_ringtone {
+        get { return sound_call_ringtone_; }
+        set { upsert_setting("sound_call_ringtone", value.to_string()); sound_call_ringtone_ = value; }
+    }
+
     private bool sound_when_focused_;
     public bool sound_when_focused {
         get { return sound_when_focused_; }
@@ -339,6 +358,33 @@ public class Settings : Object {
     public bool hide_offline_buddies {
         get { return hide_offline_buddies_; }
         set { upsert_setting("hide_offline_buddies", value.to_string()); hide_offline_buddies_ = value; }
+    }
+
+    public static string normalize_chatbox_message_style(string? raw) {
+        if (raw != null && raw.strip().down() == "line_bubble") {
+            return "line_bubble";
+        }
+        return "pidgin";
+    }
+
+    private string chatbox_message_style_;
+    public string chatbox_message_style {
+        get { return chatbox_message_style_; }
+        set {
+            string v = normalize_chatbox_message_style(value);
+            upsert_setting("chatbox_message_style", v);
+            chatbox_message_style_ = v;
+        }
+    }
+
+    private int chatbox_bubble_meta_font_size_;
+    public int chatbox_bubble_meta_font_size {
+        get { return chatbox_bubble_meta_font_size_; }
+        set {
+            int v = value.clamp(6, 20);
+            upsert_setting("chatbox_bubble_meta_font_size", v.to_string());
+            chatbox_bubble_meta_font_size_ = v;
+        }
     }
 
     private int chatbox_message_spacing_;
@@ -427,6 +473,21 @@ public class Settings : Object {
         }
     }
 
+    public static string normalize_notif_position(string? raw) {
+        if (raw == null) return "bottom-right";
+        switch (raw.strip().down()) {
+            case "top-left":
+            case "top-center":
+            case "top-right":
+            case "bottom-left":
+            case "bottom-center":
+            case "bottom-right":
+                return raw.strip().down();
+            default:
+                return "bottom-right";
+        }
+    }
+
     private int notif_duration_sec_;
     public int notif_duration_sec {
         get { return notif_duration_sec_; }
@@ -434,6 +495,96 @@ public class Settings : Object {
             int v = value.clamp(1, 60);
             upsert_setting("notif_duration_sec", v.to_string());
             notif_duration_sec_ = v;
+        }
+    }
+
+    private string notif_position_;
+    public string notif_position {
+        get { return notif_position_; }
+        set {
+            string v = normalize_notif_position(value);
+            upsert_setting("notif_position", v);
+            notif_position_ = v;
+        }
+    }
+
+    private string notif_monitor_;
+    public string notif_monitor {
+        get { return notif_monitor_; }
+        set {
+            string v = value ?? "";
+            upsert_setting("notif_monitor", v);
+            notif_monitor_ = v;
+        }
+    }
+
+    private string buddy_list_bg_color_;
+    public string buddy_list_bg_color {
+        get { return buddy_list_bg_color_; }
+        set {
+            string v = (value ?? "").strip();
+            upsert_setting("buddy_list_bg_color", v);
+            buddy_list_bg_color_ = v;
+        }
+    }
+
+    private int buddy_list_opacity_;
+    public int buddy_list_opacity {
+        get { return buddy_list_opacity_; }
+        set {
+            int v = value.clamp(20, 100);
+            upsert_setting("buddy_list_opacity", v.to_string());
+            buddy_list_opacity_ = v;
+        }
+    }
+
+    private string chatbox_bg_color_;
+    public string chatbox_bg_color {
+        get { return chatbox_bg_color_; }
+        set {
+            string v = (value ?? "").strip();
+            upsert_setting("chatbox_bg_color", v);
+            chatbox_bg_color_ = v;
+        }
+    }
+
+    private int chatbox_opacity_;
+    public int chatbox_opacity {
+        get { return chatbox_opacity_; }
+        set {
+            int v = value.clamp(20, 100);
+            upsert_setting("chatbox_opacity", v.to_string());
+            chatbox_opacity_ = v;
+        }
+    }
+
+    private string chatbox_input_bg_color_;
+    public string chatbox_input_bg_color {
+        get { return chatbox_input_bg_color_; }
+        set {
+            string v = (value ?? "").strip();
+            upsert_setting("chatbox_input_bg_color", v);
+            chatbox_input_bg_color_ = v;
+        }
+    }
+
+    private int chatbox_input_opacity_;
+    public int chatbox_input_opacity {
+        get { return chatbox_input_opacity_; }
+        set {
+            int v = value.clamp(20, 100);
+            upsert_setting("chatbox_input_opacity", v.to_string());
+            chatbox_input_opacity_ = v;
+        }
+    }
+
+    private int chatbox_input_rows_;
+    public int chatbox_input_rows {
+        get { return chatbox_input_rows_; }
+        set {
+            int v = value.clamp(1, 10);
+            upsert_setting("chatbox_input_rows", v.to_string());
+            chatbox_input_rows_ = v;
         }
     }
 
@@ -454,6 +605,16 @@ public class Settings : Object {
             string v = value ?? "";
             upsert_setting("custom_emoji_recent", v);
             custom_emoji_recent_ = v;
+        }
+    }
+
+    private int custom_emoji_preview_size_;
+    public int custom_emoji_preview_size {
+        get { return custom_emoji_preview_size_; }
+        set {
+            int v = value.clamp(40, 160);
+            upsert_setting("custom_emoji_preview_size", v.to_string());
+            custom_emoji_preview_size_ = v;
         }
     }
 

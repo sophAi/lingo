@@ -72,7 +72,10 @@ namespace Dino.Ui {
             dialog.set_close_response("cancel");
             dialog.response.connect((resp) => {
                 if (resp == "retract") {
-                    retraction.retract_item(conversation, content_item);
+                    Idle.add_full(Priority.DEFAULT, () => {
+                        retraction.retract_item(conversation, content_item);
+                        return Source.REMOVE;
+                    });
                 }
             });
             dialog.present();

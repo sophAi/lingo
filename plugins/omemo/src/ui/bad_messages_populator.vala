@@ -20,10 +20,8 @@ public class BadMessagesPopulator : Plugins.ConversationItemPopulator, Plugins.C
     private Plugin plugin;
     private Database db;
 
-    private Conversation? current_conversation;
-    private Plugins.ConversationItemCollection? item_collection;
-
-    private Gee.List<BadMessageItem> bad_items = new ArrayList<BadMessageItem>();
+    private HashMap<Conversation, Plugins.ConversationItemCollection> item_collections = new HashMap<Conversation, Plugins.ConversationItemCollection>(Conversation.hash_func, Conversation.equals_func);
+    private HashMap<Conversation, Gee.List<BadMessageItem>> bad_items_map = new HashMap<Conversation, Gee.List<BadMessageItem>>(Conversation.hash_func, Conversation.equals_func);
 
     public BadMessagesPopulator(StreamInteractor stream_interactor, Plugin plugin) {
         this.stream_interactor = stream_interactor;
@@ -31,29 +29,36 @@ public class BadMessagesPopulator : Plugins.ConversationItemPopulator, Plugins.C
         this.db = plugin.db;
 
         plugin.trust_manager.bad_message_state_updated.connect((account, jid, device_id) => {
-            clear_state();
-            init_state();
+            var convs = new ArrayList<Conversation>();
+            foreach (Conversation conv in item_collections.keys) {
+                convs.add(conv);
+            }
+            foreach (Conversation conv in convs) {
+                clear_state_for(conv);
+                init_state_for(conv);
+            }
         });
     }
 
-    private void init_state() {
-        if (current_conversation == null) return;
-        if (current_conversation.type_ == Conversation.Type.GROUPCHAT_PM) return;
+    private void init_state_for(Conversation conv) {
+        if (!item_collections.has_key(conv)) return;
+        Plugins.ConversationItemCollection item_collection = item_collections[conv];
+        if (conv.type_ == Conversation.Type.GROUPCHAT_PM) return;
 
         var qry = db.identity_meta.select()
             .join_with(db.identity, db.identity.id, db.identity_meta.identity_id)
-            .with(db.identity.account_id, "=", current_conversation.account.id)
+            .with(db.identity.account_id, "=", conv.account.id)
             .where("last_message_untrusted is not NULL OR last_message_undecryptable is not NULL");
 
-        switch (current_conversation.type_) {
+        switch (conv.type_) {
             case Conversation.Type.CHAT:
-                qry.with(db.identity_meta.address_name, "=", current_conversation.counterpart.to_string());
+                qry.with(db.identity_meta.address_name, "=", conv.counterpart.to_string());
                 break;
             case Conversation.Type.GROUPCHAT:
-                bool is_private = stream_interactor.get_module(MucManager.IDENTITY).is_private_room(current_conversation.account, current_conversation.counterpart);
+                bool is_private = stream_interactor.get_module(MucManager.IDENTITY).is_private_room(conv.account, conv.counterpart);
                 if (!is_private) return;
 
-                var list = stream_interactor.get_module(MucManager.IDENTITY).get_offline_members(current_conversation.counterpart, current_conversation.account);
+                var list = stream_interactor.get_module(MucManager.IDENTITY).get_offline_members(conv.counterpart, conv.account);
                 if (list == null || list.is_empty) return;
 
                 var selection = new StringBuilder();
@@ -73,39 +78,44 @@ public class BadMessagesPopulator : Plugins.ConversationItemPopulator, Plugins.C
                 break;
         }
 
+        Gee.List<BadMessageItem> bad_items = new ArrayList<BadMessageItem>();
         foreach (Row row in qry) {
             Jid jid = new Jid(row[db.identity_meta.address_name]);
             if (!db.identity_meta.last_message_untrusted.is_null(row)) {
                 DateTime time = new DateTime.from_unix_utc(row[db.identity_meta.last_message_untrusted]);
-                var item = new BadMessageItem(plugin, current_conversation, jid, time, BadnessType.UNTRUSTED);
+                var item = new BadMessageItem(plugin, conv, jid, time, BadnessType.UNTRUSTED);
                 bad_items.add(item);
                 item_collection.insert_item(item);
             }
             if (!db.identity_meta.last_message_undecryptable.is_null(row)) {
                 DateTime time = new DateTime.from_unix_utc(row[db.identity_meta.last_message_undecryptable]);
-                var item = new BadMessageItem(plugin, current_conversation, jid, time, BadnessType.UNDECRYPTABLE);
+                var item = new BadMessageItem(plugin, conv, jid, time, BadnessType.UNDECRYPTABLE);
                 bad_items.add(item);
                 item_collection.insert_item(item);
             }
         }
+        bad_items_map[conv] = bad_items;
     }
 
-    private void clear_state() {
-        foreach (BadMessageItem bad_item in bad_items) {
+    private void clear_state_for(Conversation conv) {
+        if (!bad_items_map.has_key(conv) || !item_collections.has_key(conv)) return;
+        Plugins.ConversationItemCollection item_collection = item_collections[conv];
+        foreach (BadMessageItem bad_item in bad_items_map[conv]) {
             item_collection.remove_item(bad_item);
         }
-        bad_items.clear();
+        bad_items_map[conv].clear();
     }
 
     public void init(Conversation conversation, Plugins.ConversationItemCollection item_collection, Plugins.WidgetType type) {
-        current_conversation = conversation;
-        this.item_collection = item_collection;
-
-        init_state();
+        clear_state_for(conversation);
+        item_collections[conversation] = item_collection;
+        init_state_for(conversation);
     }
 
     public void close(Conversation conversation) {
-        clear_state();
+        clear_state_for(conversation);
+        item_collections.unset(conversation);
+        bad_items_map.unset(conversation);
     }
 
     public void populate_timespan(Conversation conversation, DateTime after, DateTime before) { }

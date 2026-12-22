@@ -5,24 +5,29 @@ using Dino.Ui;
 using Xmpp;
 
 public class Dino.Ui.Application : Adw.Application, Dino.Application {
-    private const string[] KEY_COMBINATION_QUIT = {"<Ctrl>Q", null};
-    private const string[] KEY_COMBINATION_ADD_CHAT = {"<Ctrl>T", null};
-    private const string[] KEY_COMBINATION_ADD_CONFERENCE = {"<Ctrl>G", null};
-    private const string[] KEY_COMBINATION_LOOP_CONVERSATIONS = {"<Ctrl>Tab", null};
-    private const string[] KEY_COMBINATION_LOOP_CONVERSATIONS_REV = {"<Ctrl><Shift>Tab", null};
-    private const string[] KEY_COMBINATION_SHOW_SETTINGS = {"<Ctrl>comma", null};
-
-    public MainWindow window;
+    private Gee.HashMap<Conversation, MainWindow> chat_windows = new Gee.HashMap<Conversation, MainWindow>(Conversation.hash_func, Conversation.equals_func);
+    private Gee.HashMap<Conversation, MainWindowController> chat_controllers = new Gee.HashMap<Conversation, MainWindowController>(Conversation.hash_func, Conversation.equals_func);
+    public MainWindow? last_active_chat_window = null;
+    private Conversation? last_active_conversation = null;
+    public MainWindow? window { get { return last_active_chat_window; } }
+    public MainWindowController? controller {
+        owned get {
+            if (last_active_chat_window != null && last_active_chat_window.bound_conversation != null) {
+                return chat_controllers[last_active_chat_window.bound_conversation];
+            }
+            return null;
+        }
+    }
     public BuddyListWindow buddy_list_window;
-    public MainWindowController controller;
     public TrayIconManager? tray_icon_manager = null;
     public GlobalHotkeyManager? hotkey_manager = null;
     public CustomPopupNotifier? custom_notifier = null;
     public CustomEmojiManager? custom_emoji_manager = null;
     private FriendRequestsDialog? friend_requests_dialog = null;
+    private Ui.PreferencesWindow? preferences_window = null;
     private CssProvider? classic_theme_css_provider = null;
     private CssProvider? font_css_provider = null;
-    private bool window_translucent = false;
+    private CssProvider? appearance_css_provider = null;
 
     public Database db { get; set; }
     public Dino.Entities.Settings settings { get; set; }
@@ -95,13 +100,20 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             });
             stream_interactor.get_module(FileManager.IDENTITY).add_metadata_provider(new Util.AudioVideoFileMetadataProvider());
             stream_interactor.get_module(PresenceManager.IDENTITY).received_subscription_request.connect((jid, account) => {
-                if (window != null) {
+                if (buddy_list_window != null) {
                     show_friend_requests_dialog();
                 }
             });
         });
 
         shutdown.connect(() => {
+            var open_convs = new Gee.ArrayList<Conversation>();
+            foreach (Conversation conv in chat_windows.keys) {
+                open_convs.add(conv);
+            }
+            foreach (Conversation conv in open_convs) {
+                close_conversation_window(conv, false);
+            }
             if (custom_emoji_manager != null) {
                 custom_emoji_manager.dispose_monitor();
             }
@@ -117,17 +129,12 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
 
         activate.connect(() => {
-            if (window == null) {
-                controller = new MainWindowController(this, stream_interactor, db);
+            if (buddy_list_window == null) {
                 config = new Config(db);
-                window = new MainWindow(this, stream_interactor, db, config);
-                window.hide_on_close = true;
-                controller.set_window(window);
 
                 buddy_list_window = new BuddyListWindow(this, stream_interactor, db);
                 buddy_list_window.buddy_activated.connect((conversation) => {
-                    controller.select_conversation(conversation);
-                    window.present();
+                    open_conversation_window(conversation, true);
                 });
                 buddy_list_window.close_request.connect(() => {
                     if (settings.tray_icon && tray_icon_manager != null && tray_icon_manager.is_active) {
@@ -146,27 +153,255 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 apply_global_hotkeys();
                 classic_theme_css_provider = new CssProvider();
                 font_css_provider = new CssProvider();
+                appearance_css_provider = new CssProvider();
                 var display = Gdk.Display.get_default();
                 if (display != null) {
                     StyleContext.add_provider_for_display(display, classic_theme_css_provider, STYLE_PROVIDER_PRIORITY_USER);
                     StyleContext.add_provider_for_display(display, font_css_provider, STYLE_PROVIDER_PRIORITY_USER);
+                    StyleContext.add_provider_for_display(display, appearance_css_provider, STYLE_PROVIDER_PRIORITY_USER + 5);
+                    var compact_sb_provider = new CssProvider();
+                    compact_sb_provider.load_from_string(
+                        "scrollbar.lingo-emoji-tabs-scrollbar,\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar range,\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar trough,\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar contents {\n" +
+                        "    min-height: 6px;\n" +
+                        "    min-width: 0;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    transition: none;\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar trough {\n" +
+                        "    border-radius: 99px;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.16);\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar slider {\n" +
+                        "    min-height: 6px;\n" +
+                        "    min-width: 24px;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "    border-radius: 99px;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.55);\n" +
+                        "    transition: none;\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar slider:hover,\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar slider:active {\n" +
+                        "    border: none;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.80);\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-tabs-scrollbar button {\n" +
+                        "    min-height: 0;\n" +
+                        "    min-width: 0;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar,\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar range,\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar trough,\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar contents {\n" +
+                        "    min-width: 6px;\n" +
+                        "    min-height: 0;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    transition: none;\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar trough {\n" +
+                        "    border-radius: 99px;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.16);\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar slider {\n" +
+                        "    min-width: 6px;\n" +
+                        "    min-height: 24px;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "    border-radius: 99px;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.55);\n" +
+                        "    transition: none;\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar slider:hover,\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar slider:active {\n" +
+                        "    border: none;\n" +
+                        "    box-shadow: none;\n" +
+                        "    background-image: none;\n" +
+                        "    background-color: rgba(128, 128, 128, 0.80);\n" +
+                        "}\n" +
+                        "scrollbar.lingo-emoji-grid-vscrollbar button {\n" +
+                        "    min-height: 0;\n" +
+                        "    min-width: 0;\n" +
+                        "    padding: 0;\n" +
+                        "    margin: 0;\n" +
+                        "    border: none;\n" +
+                        "}\n"
+                    );
+                    StyleContext.add_provider_for_display(display, compact_sb_provider, STYLE_PROVIDER_PRIORITY_USER + 10);
                 }
                 settings.notify["ui-classic-3d"].connect(() => apply_classic_theme());
                 settings.notify["buddy-list-font-family"].connect(() => apply_font_css());
                 settings.notify["buddy-list-font-size"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-family"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-size"].connect(() => apply_font_css());
+                settings.notify["chatbox-bubble-meta-font-size"].connect(() => apply_font_css());
                 settings.notify["chatbox-message-spacing"].connect(() => apply_font_css());
+                settings.notify["buddy-list-bg-color"].connect(() => apply_window_appearance());
+                settings.notify["buddy-list-opacity"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-bg-color"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-opacity"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-input-bg-color"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-input-opacity"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-message-style"].connect(() => apply_window_appearance());
                 apply_classic_theme();
                 apply_font_css();
+                apply_window_appearance();
+                stream_interactor.get_module(ConversationManager.IDENTITY).conversation_deactivated.connect((conv) => {
+                    if (last_active_conversation != null && last_active_conversation.equals(conv)) {
+                        last_active_conversation = null;
+                    }
+                });
+                stream_interactor.account_removed.connect((acc) => {
+                    if (last_active_conversation != null && last_active_conversation.account.equals(acc)) {
+                        last_active_conversation = null;
+                    }
+                });
                 stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conversation, from, body) => {
-                    controller.select_conversation(conversation);
-                    window.present();
-                    window.trigger_attention_alert(conversation);
+                    bool already_open = chat_windows.has_key(conversation);
+                    open_conversation_window(conversation, true);
+                    if (!already_open) {
+                        MainWindowController? ctrl = chat_controllers[conversation];
+                        if (ctrl != null) {
+                            ctrl.notify_received_attention(conversation, body);
+                        }
+                    }
                 });
             }
             buddy_list_window.present();
         });
+    }
+
+    public Gee.Collection<MainWindow> get_chat_windows() {
+        return chat_windows.values;
+    }
+
+    public MainWindow? get_chat_window(Conversation conversation) {
+        return chat_windows[conversation];
+    }
+
+    public MainWindow open_conversation_window(Conversation conversation, bool present = true, uint32 timestamp = 0) {
+        if (config == null) {
+            config = new Config(db);
+        }
+        if (chat_windows.has_key(conversation)) {
+            MainWindow existing = chat_windows[conversation];
+            last_active_chat_window = existing;
+            last_active_conversation = conversation;
+            if (present) {
+                if (timestamp > 0) {
+                    existing.present_with_time(timestamp);
+                } else {
+                    existing.present();
+                }
+                focus_chat_window_input(existing);
+            }
+            return existing;
+        }
+
+        MainWindowController ctrl = new MainWindowController(this, stream_interactor, db);
+        MainWindow win = new MainWindow(this, stream_interactor, db, config);
+        win.hide_on_close = false;
+        LingoTheme.apply_window_class(win);
+        if (settings.chatbox_message_style == "line_bubble") {
+            win.add_css_class("lingo-bubble-mode");
+        }
+        win.opacity = settings.chatbox_opacity.clamp(20, 100) / 100.0;
+        ctrl.set_window(win);
+
+        chat_windows[conversation] = win;
+        chat_controllers[conversation] = ctrl;
+
+        win.notify["is-active"].connect(() => {
+            if (win.is_active) {
+                last_active_chat_window = win;
+                last_active_conversation = conversation;
+            }
+        });
+        win.close_request.connect(() => {
+            close_conversation_window(conversation, false);
+            return false;
+        });
+
+        ctrl.select_conversation(conversation);
+        last_active_chat_window = win;
+        last_active_conversation = conversation;
+        if (present) {
+            if (timestamp > 0) {
+                win.present_with_time(timestamp);
+            } else {
+                win.present();
+            }
+            focus_chat_window_input(win);
+        }
+        return win;
+    }
+
+    public void close_conversation_window(Conversation conversation, bool destroy_window = true) {
+        if (!chat_windows.has_key(conversation)) return;
+        MainWindow win = chat_windows[conversation];
+        MainWindowController? ctrl = chat_controllers[conversation];
+        chat_windows.unset(conversation);
+        chat_controllers.unset(conversation);
+
+        if (ctrl != null) {
+            ctrl.cleanup();
+        }
+        if (last_active_chat_window == win) {
+            last_active_chat_window = null;
+            foreach (MainWindow remaining in chat_windows.values) {
+                last_active_chat_window = remaining;
+                break;
+            }
+        }
+        if (destroy_window) {
+            win.destroy();
+        }
+    }
+
+    private void focus_chat_window_input(MainWindow win) {
+        if (win.conversation_view != null && win.conversation_view.chat_input != null) {
+            win.conversation_view.chat_input.do_focus();
+            Idle.add_full(Priority.DEFAULT, () => {
+                if (win.visible && chat_windows.values.contains(win) && win.conversation_view != null && win.conversation_view.chat_input != null) {
+                    win.conversation_view.chat_input.do_focus();
+                }
+                return Source.REMOVE;
+            });
+        }
+    }
+
+    public void focus_conversation_input(Conversation? conversation) {
+        if (conversation == null || !chat_windows.has_key(conversation)) return;
+        focus_chat_window_input(chat_windows[conversation]);
+    }
+
+    public void jump_to_conversation_message(Conversation conversation, ContentItem content_item) {
+        open_conversation_window(conversation, true);
+        MainWindowController? ctrl = chat_controllers[conversation];
+        if (ctrl != null) {
+            ctrl.jump_to_message(content_item);
+        }
     }
 
     public void handle_uri(string jid, string query, Gee.Map<string, string> options) {
@@ -185,15 +420,13 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 if (accounts.size == 1 && parsed_jid != null) {
                     Conversation conversation = stream_interactor.get_module(ConversationManager.IDENTITY).create_conversation(parsed_jid, accounts[0], Conversation.Type.CHAT);
                     stream_interactor.get_module(ConversationManager.IDENTITY).start_conversation(conversation);
-                    controller.select_conversation(conversation);
-                    window.present();
+                    open_conversation_window(conversation, true);
                 } else {
                     AddChatDialog dialog = new AddChatDialog(stream_interactor, stream_interactor.get_accounts());
                     dialog.set_filter(jid);
                     dialog.set_transient_for(this.get_active_window() ?? (Gtk.Window) buddy_list_window);
                     dialog.added.connect((conversation) => {
-                        controller.select_conversation(conversation);
-                        window.present();
+                        open_conversation_window(conversation, true);
                     });
                     dialog.present();
                 }
@@ -205,7 +438,6 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         SimpleAction preferences_action = new SimpleAction("preferences", null);
         preferences_action.activate.connect(show_preferences_window);
         add_action(preferences_action);
-        set_accels_for_action("app.preferences", KEY_COMBINATION_SHOW_SETTINGS);
 
         SimpleAction preferences_account_action = new SimpleAction("preferences-account", VariantType.INT32);
         preferences_account_action.activate.connect((variant) => {
@@ -223,25 +455,17 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         friend_requests_action.activate.connect(show_friend_requests_dialog);
         add_action(friend_requests_action);
 
-        SimpleAction toggle_transparency_action = new SimpleAction("toggle_transparency", null);
-        toggle_transparency_action.activate.connect(() => {
-            window_translucent = !window_translucent;
-            double target_opacity = window_translucent ? 0.90 : 1.00;
-            if (buddy_list_window != null) buddy_list_window.opacity = target_opacity;
-            if (window != null) window.opacity = target_opacity;
-        });
-        add_action(toggle_transparency_action);
-
         SimpleAction quit_action = new SimpleAction("quit", null);
         quit_action.activate.connect(quit);
         add_action(quit_action);
-        set_accels_for_action("app.quit", KEY_COMBINATION_QUIT);
 
         SimpleAction open_conversation_action = new SimpleAction("open-conversation", VariantType.INT32);
         open_conversation_action.activate.connect((variant) => {
             Conversation? conversation = stream_interactor.get_module(ConversationManager.IDENTITY).get_conversation_by_id(variant.get_int32());
-            if (conversation != null) controller.select_conversation(conversation);
-            Util.present_window(window);
+            if (conversation == null) return;
+            MainWindow win = open_conversation_window(conversation, false);
+            Util.present_window(win);
+            focus_chat_window_input(win);
         });
         add_action(open_conversation_action);
 
@@ -252,8 +476,9 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             if (conversation == null) return;
 
             string stack_value = variant.get_child_value(1).get_string();
+            Gtk.Window? parent_win = ((Gtk.Window?) chat_windows[conversation]) ?? this.get_active_window() ?? (Gtk.Window) buddy_list_window;
 
-            var conversation_details = ConversationDetails.setup_dialog(conversation, stream_interactor, window);
+            var conversation_details = ConversationDetails.setup_dialog(conversation, stream_interactor, parent_win);
             conversation_details.stack.visible_child_name = stack_value;
             conversation_details.present();
         });
@@ -272,13 +497,11 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             AddChatDialog add_chat_dialog = new AddChatDialog(stream_interactor, stream_interactor.get_accounts());
             add_chat_dialog.set_transient_for(this.get_active_window() ?? (Gtk.Window) buddy_list_window);
             add_chat_dialog.added.connect((conversation) => {
-                controller.select_conversation(conversation);
-                window.present();
+                open_conversation_window(conversation, true);
             });
             add_chat_dialog.present();
         });
         add_action(contacts_action);
-        set_accels_for_action("app.add_chat", KEY_COMBINATION_ADD_CHAT);
 
         SimpleAction conference_action = new SimpleAction("add_conference", null);
         conference_action.activate.connect(() => {
@@ -287,7 +510,6 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             add_conference_dialog.present();
         });
         add_action(conference_action);
-        set_accels_for_action("app.add_conference", KEY_COMBINATION_ADD_CONFERENCE);
 
         SimpleAction accept_muc_invite_action = new SimpleAction("open-muc-join", VariantType.INT32);
         accept_muc_invite_action.activate.connect((variant) => {
@@ -308,15 +530,38 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
         add_action(accept_voice_request_action);
 
-        SimpleAction loop_conversations_action = new SimpleAction("loop_conversations", null);
-        loop_conversations_action.activate.connect(() => { window.loop_conversations(false); });
-        add_action(loop_conversations_action);
-        set_accels_for_action("app.loop_conversations", KEY_COMBINATION_LOOP_CONVERSATIONS);
+        SimpleAction quote_action = new SimpleAction("quote", new VariantType.tuple(new VariantType[]{VariantType.INT32, VariantType.INT32}));
+        quote_action.activate.connect((variant) => {
+            int conversation_id = variant.get_child_value(0).get_int32();
+            Conversation? conversation = stream_interactor.get_module(ConversationManager.IDENTITY).get_conversation_by_id(conversation_id);
+            if (conversation == null || !chat_controllers.has_key(conversation)) return;
+            int content_item_id = variant.get_child_value(1).get_int32();
+            chat_controllers[conversation].quote_content_item(content_item_id);
+        });
+        add_action(quote_action);
 
-        SimpleAction loop_conversations_bw_action = new SimpleAction("loop_conversations_bw", null);
-        loop_conversations_bw_action.activate.connect(() => { window.loop_conversations(true); });
-        add_action(loop_conversations_bw_action);
-        set_accels_for_action("app.loop_conversations_bw", KEY_COMBINATION_LOOP_CONVERSATIONS_REV);
+        SimpleAction jump_to_conversation_message_action = new SimpleAction("jump-to-conversation-message", new VariantType.tuple(new VariantType[]{VariantType.INT32, VariantType.INT32}));
+        jump_to_conversation_message_action.activate.connect((variant) => {
+            int conversation_id = variant.get_child_value(0).get_int32();
+            Conversation? conversation = stream_interactor.get_module(ConversationManager.IDENTITY).get_conversation_by_id(conversation_id);
+            if (conversation == null) return;
+            int item_id = variant.get_child_value(1).get_int32();
+            ContentItem? content_item = stream_interactor.get_module(ContentItemStore.IDENTITY).get_item_by_id(conversation, item_id);
+            if (content_item == null) return;
+            jump_to_conversation_message(conversation, content_item);
+        });
+        add_action(jump_to_conversation_message_action);
+
+        SimpleAction close_conversation_action = new SimpleAction("close-current-conversation", null);
+        close_conversation_action.activate.connect(() => {
+            MainWindow? active_win = this.get_active_window() as MainWindow;
+            if (active_win != null && active_win.bound_conversation != null) {
+                Conversation conv = active_win.bound_conversation;
+                stream_interactor.get_module(ConversationManager.IDENTITY).close_conversation(conv);
+                close_conversation_window(conv, true);
+            }
+        });
+        add_action(close_conversation_action);
 
         SimpleAction accept_call_action = new SimpleAction("accept-call", new VariantType.tuple(new VariantType[]{VariantType.INT32, VariantType.INT32}));
         accept_call_action.activate.connect((variant) => {
@@ -395,7 +640,9 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             classic_theme_css_provider.load_from_string("");
         }
         if (buddy_list_window != null) LingoTheme.apply_window_class(buddy_list_window);
-        if (window != null) LingoTheme.apply_window_class(window);
+        foreach (MainWindow chat_win in chat_windows.values) {
+            LingoTheme.apply_window_class(chat_win);
+        }
         foreach (Gtk.Window w in this.get_windows()) {
             LingoTheme.apply_window_class(w);
         }
@@ -428,7 +675,6 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             css.append(".lingo-chat-window .message-box label,\n");
             css.append(".lingo-chat-window .dino-chatinput textview,\n");
             css.append(".lingo-chat-window .dino-chatinput textview text,\n");
-            css.append(".lingo-chat-window .lingo-chat-tab label,\n");
             css.append(".lingo-chat-window .lingo-attention-banner label {\n");
             if (chat_family.length > 0) {
                 css.append_printf("    font-family: \"%s\";\n", escape_css_string(chat_family));
@@ -442,7 +688,195 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         int spacing = settings.chatbox_message_spacing.clamp(0, 24);
         css.append_printf(".lingo-chat-window .message-box.lingo-pidgin-inline {\n    margin-top: %dpx;\n    margin-bottom: %dpx;\n}\n", spacing, spacing);
 
+        int bubble_meta_size = settings.chatbox_bubble_meta_font_size.clamp(6, 20);
+        css.append_printf(
+            ".lingo-chat-window .message-box label.lingo-bubble-time,\n" +
+            ".lingo-chat-window .message-box label.lingo-bubble-read,\n" +
+            ".lingo-chat-window .message-box label.lingo-bubble-read-error,\n" +
+            ".lingo-chat-window .message-box label.lingo-bubble-sender,\n" +
+            ".lingo-chat-window label.lingo-bubble-time,\n" +
+            ".lingo-chat-window label.lingo-bubble-read,\n" +
+            ".lingo-chat-window label.lingo-bubble-read-error,\n" +
+            ".lingo-chat-window label.lingo-bubble-sender {\n" +
+            "    font-size: %dpt;\n" +
+            "}\n",
+            bubble_meta_size
+        );
+
+        last_font_css = css.str;
         font_css_provider.load_from_string(css.str);
+    }
+
+    private string last_font_css = "";
+    private string last_appearance_css = "";
+
+    public string get_font_css_for_test() {
+        return last_font_css;
+    }
+
+    public string get_appearance_css_for_test() {
+        return last_appearance_css;
+    }
+
+    private void apply_window_appearance() {
+        if (buddy_list_window != null) {
+            buddy_list_window.opacity = settings.buddy_list_opacity.clamp(20, 100) / 100.0;
+        }
+        double chat_opacity = settings.chatbox_opacity.clamp(20, 100) / 100.0;
+        foreach (MainWindow chat_win in chat_windows.values) {
+            chat_win.opacity = chat_opacity;
+        }
+        if (appearance_css_provider == null) return;
+
+        var css = new StringBuilder();
+
+        string buddy_bg = settings.buddy_list_bg_color.strip();
+        if (buddy_bg.length > 0) {
+            Gdk.RGBA rgba = Gdk.RGBA();
+            if (rgba.parse(buddy_bg)) {
+                string hex = CustomPopupNotifier.format_rgba_hex(rgba);
+                double lum = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue;
+                bool dark = lum < 0.55;
+                string fg = dark ? "#f0f3f7" : "#1c1e21";
+                string muted = dark ? "rgba(240, 243, 247, 0.72)" : "rgba(28, 30, 33, 0.65)";
+                string hover_bg = dark ? "rgba(255, 255, 255, 0.10)" : "rgba(0, 0, 0, 0.06)";
+                string sel_bg = dark ? "rgba(96, 158, 224, 0.35)" : "rgba(74, 134, 198, 0.25)";
+
+                css.append_printf(
+                    "window.lingo-buddy-list scrolledwindow,\n" +
+                    "window.lingo-buddy-list scrolledwindow > viewport,\n" +
+                    "window.lingo-buddy-list list,\n" +
+                    "window.lingo-buddy-list .lingo-buddy-listbox {\n" +
+                    "    background-color: %s;\n" +
+                    "    background-image: none;\n" +
+                    "    color: %s;\n" +
+                    "}\n" +
+                    "window.lingo-buddy-list expander > title,\n" +
+                    "window.lingo-buddy-list expander > title > label,\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row label {\n" +
+                    "    color: %s;\n" +
+                    "}\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row .dim-label,\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row .caption {\n" +
+                    "    color: %s;\n" +
+                    "}\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row:hover {\n" +
+                    "    background-color: %s;\n" +
+                    "    background-image: none;\n" +
+                    "}\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row:selected {\n" +
+                    "    background-color: %s;\n" +
+                    "    background-image: none;\n" +
+                    "}\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row:selected label {\n" +
+                    "    color: %s;\n" +
+                    "}\n",
+                    hex, fg, fg, muted, hover_bg, sel_bg, fg
+                );
+            }
+        }
+
+        bool bubble_mode = (settings.chatbox_message_style == "line_bubble");
+        foreach (MainWindow w in chat_windows.values) {
+            if (bubble_mode) {
+                w.add_css_class("lingo-bubble-mode");
+            } else {
+                w.remove_css_class("lingo-bubble-mode");
+            }
+        }
+
+        string chat_bg = settings.chatbox_bg_color.strip();
+        if (chat_bg.length > 0) {
+            Gdk.RGBA rgba = Gdk.RGBA();
+            if (rgba.parse(chat_bg)) {
+                string hex = CustomPopupNotifier.format_rgba_hex(rgba);
+                double lum = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue;
+                bool dark = lum < 0.55;
+                string fg = dark ? "#f0f3f7" : "#1c1e21";
+                string meta_fg = dark ? "rgba(220, 226, 234, 0.88)" : "rgba(82, 92, 104, 0.92)";
+
+                css.append_printf(
+                    "window.lingo-chat-window .lingo-conversation-area,\n" +
+                    "window.lingo-chat-window .lingo-conversation-area scrolledwindow,\n" +
+                    "window.lingo-chat-window .lingo-conversation-area scrolledwindow > viewport {\n" +
+                    "    background-color: %s;\n" +
+                    "    background-image: none;\n" +
+                    "    color: %s;\n" +
+                    "}\n" +
+                    "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box label {\n" +
+                    "    color: %s;\n" +
+                    "}\n" +
+                    "window.lingo-chat-window.lingo-bubble-mode .lingo-bubble-time,\n" +
+                    "window.lingo-chat-window.lingo-bubble-mode .lingo-bubble-read,\n" +
+                    "window.lingo-chat-window.lingo-bubble-mode .lingo-bubble-sender {\n" +
+                    "    color: %s;\n" +
+                    "}\n",
+                    hex, fg, fg, meta_fg
+                );
+            }
+        } else if (bubble_mode) {
+            css.append(
+                "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area,\n" +
+                "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area scrolledwindow,\n" +
+                "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area scrolledwindow > viewport {\n" +
+                "    background-color: #d8e4f0;\n" +
+                "    background-image: none;\n" +
+                "}\n"
+            );
+        }
+
+        css.append(
+            "window.lingo-chat-window .dino-conversation,\n" +
+            "window.lingo-chat-window .dino-chatinput {\n" +
+            "    background-color: @window_bg_color;\n" +
+            "    background-image: none;\n" +
+            "}\n" +
+            "window.lingo-classic-3d.lingo-chat-window .dino-conversation,\n" +
+            "window.lingo-classic-3d.lingo-chat-window .dino-chatinput {\n" +
+            "    background-color: #d8d8d8;\n" +
+            "    background-image: none;\n" +
+            "}\n"
+        );
+
+        string input_bg = settings.chatbox_input_bg_color.strip();
+        int input_op = settings.chatbox_input_opacity.clamp(20, 100);
+        if (input_bg.length > 0 || input_op < 100) {
+            Gdk.RGBA in_rgba = Gdk.RGBA();
+            if (input_bg.length == 0 || !in_rgba.parse(input_bg)) {
+                in_rgba.parse("#ffffff");
+            }
+            int r = ((int) Math.round(in_rgba.red * 255.0)).clamp(0, 255);
+            int g = ((int) Math.round(in_rgba.green * 255.0)).clamp(0, 255);
+            int b = ((int) Math.round(in_rgba.blue * 255.0)).clamp(0, 255);
+            double alpha = input_op / 100.0;
+            char alpha_buf[32];
+            string alpha_str = alpha.format(alpha_buf, "%.2f");
+            double eff_r = in_rgba.red * alpha + 0.85 * (1.0 - alpha);
+            double eff_g = in_rgba.green * alpha + 0.85 * (1.0 - alpha);
+            double eff_b = in_rgba.blue * alpha + 0.85 * (1.0 - alpha);
+            double lum = 0.299 * eff_r + 0.587 * eff_g + 0.114 * eff_b;
+            string in_fg = (lum < 0.55) ? "#f0f3f7" : "#1c1e21";
+
+            css.append_printf(
+                "window.lingo-chat-window .dino-chatinput frame {\n" +
+                "    background-color: rgba(%d, %d, %d, %s);\n" +
+                "    background-image: none;\n" +
+                "}\n" +
+                "window.lingo-chat-window .dino-chatinput frame scrolledwindow,\n" +
+                "window.lingo-chat-window .dino-chatinput frame scrolledwindow > viewport,\n" +
+                "window.lingo-chat-window .dino-chatinput textview,\n" +
+                "window.lingo-chat-window .dino-chatinput textview text {\n" +
+                "    background-color: transparent;\n" +
+                "    background-image: none;\n" +
+                "    color: %s;\n" +
+                "    caret-color: %s;\n" +
+                "}\n",
+                r, g, b, alpha_str, in_fg, in_fg
+            );
+        }
+
+        last_appearance_css = css.str;
+        appearance_css_provider.load_from_string(css.str);
     }
 
     public static string get_app_icon_name() {
@@ -464,15 +898,68 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     }
 
     public void toggle_chatbox_window(uint32 timestamp = 0) {
-        if (window == null) return;
-        if (!window.visible || !window.is_active) {
-            if (timestamp > 0) {
-                window.present_with_time(timestamp);
-            } else {
-                window.present();
+        if (last_active_chat_window != null && !chat_windows.values.contains(last_active_chat_window)) {
+            last_active_chat_window = null;
+        }
+        if (last_active_chat_window == null && chat_windows.size > 0) {
+            foreach (MainWindow win in chat_windows.values) {
+                last_active_chat_window = win;
+                break;
             }
+        }
+        if (last_active_chat_window == null) {
+            Conversation? target = last_active_conversation;
+            if (target == null) {
+                Gee.List<Conversation> active_convs = stream_interactor.get_module(ConversationManager.IDENTITY).get_active_conversations();
+                foreach (Conversation conv in active_convs) {
+                    if (target == null) {
+                        target = conv;
+                    } else if (conv.last_active != null && (target.last_active == null || conv.last_active.compare(target.last_active) > 0)) {
+                        target = conv;
+                    }
+                }
+            }
+            if (target != null) {
+                MainWindow opened = open_conversation_window(target, true, timestamp);
+                GlobalHotkeyManager.activate_window(opened, timestamp);
+                Idle.add_full(Priority.DEFAULT, () => {
+                    if (opened.visible && chat_windows.values.contains(opened)) {
+                        GlobalHotkeyManager.activate_window(opened, timestamp);
+                        if (opened.conversation_view != null && opened.conversation_view.chat_input != null) {
+                            opened.conversation_view.chat_input.do_focus();
+                        }
+                    }
+                    return Source.REMOVE;
+                });
+                return;
+            }
+            if (buddy_list_window != null) {
+                if (timestamp > 0) {
+                    buddy_list_window.present_with_time(timestamp);
+                } else {
+                    buddy_list_window.present();
+                }
+                GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
+            }
+            return;
+        }
+        MainWindow target_win = last_active_chat_window;
+        if (!target_win.visible || !target_win.is_active) {
+            if (timestamp > 0) {
+                target_win.present_with_time(timestamp);
+            } else {
+                target_win.present();
+            }
+            GlobalHotkeyManager.activate_window(target_win, timestamp);
+            focus_chat_window_input(target_win);
+            Idle.add_full(Priority.DEFAULT, () => {
+                if (target_win.visible && chat_windows.values.contains(target_win)) {
+                    GlobalHotkeyManager.activate_window(target_win, timestamp);
+                }
+                return Source.REMOVE;
+            });
         } else {
-            window.set_visible(false);
+            target_win.set_visible(false);
         }
     }
 
@@ -484,6 +971,13 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             } else {
                 buddy_list_window.present();
             }
+            GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
+            Idle.add_full(Priority.DEFAULT, () => {
+                if (buddy_list_window != null && buddy_list_window.visible) {
+                    GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
+                }
+                return Source.REMOVE;
+            });
         } else {
             buddy_list_window.set_visible(false);
         }
@@ -498,33 +992,42 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         }
     }
 
+    private Ui.PreferencesWindow get_or_create_preferences_window() {
+        if (preferences_window == null) {
+            preferences_window = new Ui.PreferencesWindow();
+            string? active_profile = Dino.get_profile();
+            preferences_window.title = (active_profile != null && active_profile.length > 0)
+                ? @"Lingo ($active_profile) - 偏好設定"
+                : "Lingo - 偏好設定";
+            LingoTheme.apply_window_class(preferences_window);
+            preferences_window.model.populate(db, stream_interactor);
+            preferences_window.close_request.connect(() => {
+                preferences_window = null;
+                return false;
+            });
+        }
+        return preferences_window;
+    }
+
     public void show_accounts_preferences_window() {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
-        LingoTheme.apply_window_class(dialog);
-        dialog.model.populate(db, stream_interactor);
+        Ui.PreferencesWindow dialog = get_or_create_preferences_window();
         dialog.set_visible_page_name("accounts");
         dialog.present();
     }
 
     public void show_general_preferences_window() {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
-        LingoTheme.apply_window_class(dialog);
-        dialog.model.populate(db, stream_interactor);
+        Ui.PreferencesWindow dialog = get_or_create_preferences_window();
         dialog.set_visible_page_name("general");
         dialog.present();
     }
 
     private void show_preferences_window() {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
-        LingoTheme.apply_window_class(dialog);
-        dialog.model.populate(db, stream_interactor);
+        Ui.PreferencesWindow dialog = get_or_create_preferences_window();
         dialog.present();
     }
 
     private void show_preferences_account_window(Account account) {
-        Ui.PreferencesWindow dialog = new Ui.PreferencesWindow() { transient_for = this.get_active_window() ?? (Gtk.Window) buddy_list_window };
-        LingoTheme.apply_window_class(dialog);
-        dialog.model.populate(db, stream_interactor);
+        Ui.PreferencesWindow dialog = get_or_create_preferences_window();
         dialog.accounts_page.account_chosen(account);
         dialog.present();
     }
@@ -556,7 +1059,8 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     }
 
     private void show_join_muc_dialog(Account? account, string jid) {
-        Dialog dialog = new Dialog.with_buttons(_("Join Channel"), window, Gtk.DialogFlags.MODAL | Gtk.DialogFlags.USE_HEADER_BAR, _("Join"), ResponseType.OK, _("Cancel"), ResponseType.CANCEL);
+        Gtk.Window? parent_win = this.get_active_window() ?? (Gtk.Window) buddy_list_window;
+        Dialog dialog = new Dialog.with_buttons(_("Join Channel"), parent_win, Gtk.DialogFlags.MODAL | Gtk.DialogFlags.USE_HEADER_BAR, _("Join"), ResponseType.OK, _("Cancel"), ResponseType.CANCEL);
         dialog.modal = true;
         Button ok_button = dialog.get_widget_for_response(ResponseType.OK) as Button;
         ok_button.add_css_class("suggested-action");

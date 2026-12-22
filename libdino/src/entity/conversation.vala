@@ -175,11 +175,7 @@ public class Conversation : Object {
                 }
                 break;
             case "read-up-to-item":
-                if (read_up_to_item != -1) {
-                    update.set(db.conversation.read_up_to_item, read_up_to_item);
-                } else {
-                    update.set_null(db.conversation.read_up_to_item);
-                }
+                update.set(db.conversation.read_up_to_item, read_up_to_item);
                 break;
             case "nickname":
                 update.set(db.conversation.resource, nickname); break;

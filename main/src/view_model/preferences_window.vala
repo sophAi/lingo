@@ -122,6 +122,7 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
             general_page.custom_emoji_manager = ui_app.custom_emoji_manager;
         }
         settings.bind_property("custom-emoji-dir", general_page, "custom-emoji-dir", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("custom-emoji-preview-size", general_page, "custom-emoji-preview-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-custom-popup", general_page, "notif-custom-popup", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-bg-color", general_page, "notif-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-bg-opacity", general_page, "notif-bg-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
@@ -129,6 +130,8 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("notif-font-size", general_page, "notif-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-max-count", general_page, "notif-max-count", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("notif-duration-sec", general_page, "notif-duration-sec", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-position", general_page, "notif-position", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("notif-monitor", general_page, "notif-monitor", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("hotkey-chatbox", general_page, "hotkey-chatbox", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("hotkey-buddy-list", general_page, "hotkey-buddy-list", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-font-family", general_page, "buddy-list-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
@@ -136,7 +139,16 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("chatbox-font-family", general_page, "chatbox-font-family", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-font-size", general_page, "chatbox-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-message-spacing", general_page, "chatbox-message-spacing", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-message-style", general_page, "chatbox-message-style", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-bubble-meta-font-size", general_page, "chatbox-bubble-meta-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-display-days", general_page, "chatbox-display-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("buddy-list-bg-color", general_page, "buddy-list-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("buddy-list-opacity", general_page, "buddy-list-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-bg-color", general_page, "chatbox-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-opacity", general_page, "chatbox-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-input-bg-color", general_page, "chatbox-input-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-input-opacity", general_page, "chatbox-input-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-input-rows", general_page, "chatbox-input-rows", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         general_page.maintenance_manager = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         settings.bind_property("backup-enabled", general_page, "backup-enabled", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("backup-interval-days", general_page, "backup-interval-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
@@ -156,6 +168,7 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("sound-when-focused", general_page, "sound-when-focused", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("sound-buddy-online", general_page, "sound-buddy-online", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("sound-attention", general_page, "sound-attention", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("sound-call-ringtone", general_page, "sound-call-ringtone", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
     }
 }
 

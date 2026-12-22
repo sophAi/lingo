@@ -120,7 +120,7 @@ public class View : Popover {
         stream_interactor.get_module(ConversationManager.IDENTITY).start_conversation(conversation);
 
         Application app = GLib.Application.get_default() as Application;
-        app.controller.select_conversation(conversation);
+        app.open_conversation_window(conversation, true);
     }
 
     private void kick_button_clicked() {

@@ -1,3 +1,4 @@
+using Gee;
 using Dino.Entities;
 using Xmpp;
 using Gtk;
@@ -10,9 +11,8 @@ public class DeviceNotificationPopulator : NotificationPopulator, Object {
 
     private StreamInteractor? stream_interactor;
     private Plugin plugin;
-    private Conversation? current_conversation;
-    private NotificationCollection? notification_collection;
-    private ConversationNotification notification;
+    private HashMap<Conversation, NotificationCollection> notification_collections = new HashMap<Conversation, NotificationCollection>(Conversation.hash_func, Conversation.equals_func);
+    private HashMap<Conversation, ConversationNotification> active_notifications = new HashMap<Conversation, ConversationNotification>(Conversation.hash_func, Conversation.equals_func);
 
     public DeviceNotificationPopulator(Plugin plugin, StreamInteractor stream_interactor) {
         this.stream_interactor = stream_interactor;
@@ -22,36 +22,48 @@ public class DeviceNotificationPopulator : NotificationPopulator, Object {
     }
 
     public void init(Conversation conversation, NotificationCollection notification_collection, Plugins.WidgetType type) {
-        current_conversation = conversation;
-        this.notification_collection = notification_collection;
+        notification_collections[conversation] = notification_collection;
+        active_notifications.unset(conversation);
         if (plugin.has_new_devices(conversation.account, conversation.counterpart) && conversation.type_ == Conversation.Type.CHAT) {
-            display_notification();
+            display_notification_for(conversation);
         }
     }
 
     public void close(Conversation conversation) {
-        notification = null;
+        notification_collections.unset(conversation);
+        active_notifications.unset(conversation);
     }
 
-    private void display_notification() {
-        if (notification == null) {
-            notification = new ConversationNotification(plugin, current_conversation);
-            notification.should_hide.connect(should_hide);
-            notification_collection.add_meta_notification(notification);
-        }
+    private void display_notification_for(Conversation conv) {
+        if (!notification_collections.has_key(conv) || active_notifications.has_key(conv)) return;
+        NotificationCollection notification_collection = notification_collections[conv];
+        ConversationNotification notification = new ConversationNotification(plugin, conv);
+        notification.should_hide.connect(() => {
+            should_hide_for(conv);
+        });
+        active_notifications[conv] = notification;
+        notification_collection.add_meta_notification(notification);
     }
 
-    public void should_hide() {
-        if (!plugin.has_new_devices(current_conversation.account, current_conversation.counterpart) && notification != null){
-            notification_collection.remove_meta_notification(notification);
-            notification = null;
+    public void should_hide_for(Conversation conv) {
+        if (!active_notifications.has_key(conv) || !notification_collections.has_key(conv)) return;
+        if (!plugin.has_new_devices(conv.account, conv.counterpart)) {
+            ConversationNotification notification = active_notifications[conv];
+            notification_collections[conv].remove_meta_notification(notification);
+            active_notifications.unset(conv);
         }
     }
 
     private void on_account_added(Account account) {
         stream_interactor.module_manager.get_module(account, StreamModule.IDENTITY).bundle_fetched.connect_after((jid, device_id, bundle) => {
-            if (current_conversation != null && jid.equals(current_conversation.counterpart) && plugin.has_new_devices(current_conversation.account, current_conversation.counterpart)) {
-                display_notification();
+            var convs = new ArrayList<Conversation>();
+            foreach (Conversation conv in notification_collections.keys) {
+                convs.add(conv);
+            }
+            foreach (Conversation conv in convs) {
+                if (conv.account.equals(account) && jid.equals(conv.counterpart) && conv.type_ == Conversation.Type.CHAT && plugin.has_new_devices(conv.account, conv.counterpart)) {
+                    display_notification_for(conv);
+                }
             }
         });
     }

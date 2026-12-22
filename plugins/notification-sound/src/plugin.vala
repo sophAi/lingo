@@ -14,6 +14,9 @@ public class Plugin : RootInterface, Object {
     private const uint32 SLOT_BUDDY_ONLINE = 2;
     private const uint32 SLOT_ATTENTION = 3;
     private const uint32 SLOT_PREVIEW = 4;
+    private const uint32 SLOT_CALL_INCOMING = 5;
+    private const uint32 SLOT_CALL_OUTGOING = 6;
+    private const uint32 SLOT_CALL_BUSY = 7;
 
     public Dino.Application app;
     private Canberra.Context? sound_context = null;
@@ -30,6 +33,24 @@ public class Plugin : RootInterface, Object {
     private ulong offline_pres_sig = 0;
     private ulong attention_sig = 0;
     private ulong preview_sig = 0;
+    private ulong call_incoming_sig = 0;
+    private ulong call_outgoing_sig = 0;
+    private ulong call_terminated_sig = 0;
+    private ulong mute_sounds_sig = 0;
+    private ulong call_ringtone_sig = 0;
+
+    private Call? incoming_ring_call = null;
+    private CallState? incoming_ring_state = null;
+    private uint incoming_ring_timer_id = 0;
+    private ulong incoming_state_sig = 0;
+    private ulong incoming_term_sig = 0;
+
+    private Call? outgoing_ring_call = null;
+    private CallState? outgoing_ring_state = null;
+    private uint outgoing_ring_timer_id = 0;
+    private ulong outgoing_state_sig = 0;
+    private ulong outgoing_term_sig = 0;
+    private bool outgoing_busy_played = false;
 
     public void registered(Dino.Application app) {
         this.app = app;
@@ -61,9 +82,30 @@ public class Plugin : RootInterface, Object {
         offline_pres_sig = si.get_module(PresenceManager.IDENTITY).received_offline_presence.connect(on_received_offline);
         attention_sig = si.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect(on_attention_received);
         preview_sig = si.get_module(NotificationEvents.IDENTITY).preview_sound_requested.connect(on_preview_requested);
+        Calls calls_mod = si.get_module(Calls.IDENTITY);
+        call_incoming_sig = calls_mod.call_incoming.connect(on_call_incoming);
+        call_outgoing_sig = calls_mod.call_outgoing.connect(on_call_outgoing);
+        call_terminated_sig = calls_mod.call_terminated.connect(on_call_terminated);
+        mute_sounds_sig = app.settings.notify["mute-sounds"].connect(() => {
+            if (app.settings.mute_sounds) {
+                stop_incoming_ring();
+                stop_outgoing_ring();
+            }
+        });
+        call_ringtone_sig = app.settings.notify["sound-call-ringtone"].connect(() => {
+            if (!app.settings.sound_call_ringtone) {
+                stop_incoming_ring();
+                stop_outgoing_ring();
+            }
+        });
     }
 
     public void shutdown() {
+        stop_incoming_ring();
+        stop_outgoing_ring();
+        if (audio_available && sound_context != null) {
+            sound_context.cancel(SLOT_CALL_BUSY);
+        }
         if (app == null) return;
         StreamInteractor si = app.stream_interactor;
         if (conn_state_sig != 0) si.connection_manager.disconnect(conn_state_sig);
@@ -72,6 +114,16 @@ public class Plugin : RootInterface, Object {
         if (offline_pres_sig != 0) si.get_module(PresenceManager.IDENTITY).disconnect(offline_pres_sig);
         if (attention_sig != 0) si.get_module(CounterpartInteractionManager.IDENTITY).disconnect(attention_sig);
         if (preview_sig != 0) si.get_module(NotificationEvents.IDENTITY).disconnect(preview_sig);
+        Calls calls_mod = si.get_module(Calls.IDENTITY);
+        if (call_incoming_sig != 0) calls_mod.disconnect(call_incoming_sig);
+        if (call_outgoing_sig != 0) calls_mod.disconnect(call_outgoing_sig);
+        if (call_terminated_sig != 0) calls_mod.disconnect(call_terminated_sig);
+        if (mute_sounds_sig != 0 && SignalHandler.is_connected(app.settings, mute_sounds_sig)) {
+            app.settings.disconnect(mute_sounds_sig);
+        }
+        if (call_ringtone_sig != 0 && SignalHandler.is_connected(app.settings, call_ringtone_sig)) {
+            app.settings.disconnect(call_ringtone_sig);
+        }
 
         conn_state_sig = 0;
         new_item_sig = 0;
@@ -79,6 +131,11 @@ public class Plugin : RootInterface, Object {
         offline_pres_sig = 0;
         attention_sig = 0;
         preview_sig = 0;
+        call_incoming_sig = 0;
+        call_outgoing_sig = 0;
+        call_terminated_sig = 0;
+        mute_sounds_sig = 0;
+        call_ringtone_sig = 0;
     }
 
     private void on_connection_state_changed(Account account, ConnectionManager.ConnectionState state) {
@@ -184,6 +241,134 @@ public class Plugin : RootInterface, Object {
         play_sound("alert.wav", "bell-window-system", "Attention alert", SLOT_ATTENTION);
     }
 
+    private void on_call_incoming(Call call, CallState state, Conversation conversation, bool video, bool multiparty) {
+        stop_incoming_ring();
+        if (app.settings.mute_sounds || !app.settings.sound_call_ringtone || call.state != Call.State.RINGING) {
+            return;
+        }
+        incoming_ring_call = call;
+        incoming_ring_state = state;
+        play_call_sound("phone-incoming-call.oga", "phone-incoming-call", "Incoming call ringtone", SLOT_CALL_INCOMING);
+
+        incoming_ring_timer_id = Timeout.add(2800, () => {
+            if (app.settings.mute_sounds || !app.settings.sound_call_ringtone || incoming_ring_call == null || incoming_ring_call.state != Call.State.RINGING) {
+                incoming_ring_timer_id = 0;
+                stop_incoming_ring();
+                return Source.REMOVE;
+            }
+            play_call_sound("phone-incoming-call.oga", "phone-incoming-call", "Incoming call ringtone", SLOT_CALL_INCOMING);
+            return Source.CONTINUE;
+        });
+
+        incoming_state_sig = call.notify["state"].connect(() => {
+            if (incoming_ring_call != null && incoming_ring_call.state != Call.State.RINGING) {
+                stop_incoming_ring();
+            }
+        });
+        incoming_term_sig = state.terminated.connect((who, reason_name, reason_text) => {
+            stop_incoming_ring();
+        });
+    }
+
+    private void on_call_outgoing(Call call, CallState state, Conversation conversation) {
+        stop_outgoing_ring();
+        outgoing_busy_played = false;
+        if (app.settings.mute_sounds || !app.settings.sound_call_ringtone || call.state != Call.State.RINGING) {
+            return;
+        }
+        outgoing_ring_call = call;
+        outgoing_ring_state = state;
+        play_call_sound("phone-outgoing-calling.oga", "phone-outgoing-calling", "Outgoing call ringback", SLOT_CALL_OUTGOING);
+
+        outgoing_ring_timer_id = Timeout.add(3000, () => {
+            if (app.settings.mute_sounds || !app.settings.sound_call_ringtone || outgoing_ring_call == null || outgoing_ring_call.state != Call.State.RINGING) {
+                outgoing_ring_timer_id = 0;
+                stop_outgoing_ring();
+                return Source.REMOVE;
+            }
+            play_call_sound("phone-outgoing-calling.oga", "phone-outgoing-calling", "Outgoing call ringback", SLOT_CALL_OUTGOING);
+            return Source.CONTINUE;
+        });
+
+        outgoing_state_sig = call.notify["state"].connect(() => {
+            if (outgoing_ring_call != null && outgoing_ring_call.state != Call.State.RINGING) {
+                bool declined = (outgoing_ring_call.state == Call.State.DECLINED || outgoing_ring_call.state == Call.State.FAILED);
+                stop_outgoing_ring();
+                if (declined) {
+                    play_busy_once();
+                }
+            }
+        });
+        outgoing_term_sig = state.terminated.connect((who, reason_name, reason_text) => {
+            bool is_busy_or_decline = (reason_name != null && (reason_name.down() == "busy" || reason_name.down() == "decline")) ||
+                (outgoing_ring_call != null && outgoing_ring_call.state == Call.State.DECLINED);
+            stop_outgoing_ring();
+            if (is_busy_or_decline) {
+                play_busy_once();
+            }
+        });
+    }
+
+    private void on_call_terminated(Call call, string? reason_name, string? reason_text) {
+        if (incoming_ring_call != null && incoming_ring_call.equals(call)) {
+            stop_incoming_ring();
+        }
+        if (outgoing_ring_call != null && outgoing_ring_call.equals(call)) {
+            bool is_busy_or_decline = (reason_name != null && (reason_name.down() == "busy" || reason_name.down() == "decline")) ||
+                call.state == Call.State.DECLINED;
+            stop_outgoing_ring();
+            if (is_busy_or_decline) {
+                play_busy_once();
+            }
+        }
+    }
+
+    private void play_busy_once() {
+        if (outgoing_busy_played || app.settings.mute_sounds || !app.settings.sound_call_ringtone) return;
+        outgoing_busy_played = true;
+        play_call_sound("phone-outgoing-busy.oga", "phone-outgoing-busy", "Call busy or rejected", SLOT_CALL_BUSY);
+    }
+
+    private void stop_incoming_ring() {
+        if (incoming_ring_timer_id != 0) {
+            Source.remove(incoming_ring_timer_id);
+            incoming_ring_timer_id = 0;
+        }
+        if (incoming_ring_call != null && incoming_state_sig != 0 && SignalHandler.is_connected(incoming_ring_call, incoming_state_sig)) {
+            incoming_ring_call.disconnect(incoming_state_sig);
+        }
+        if (incoming_ring_state != null && incoming_term_sig != 0 && SignalHandler.is_connected(incoming_ring_state, incoming_term_sig)) {
+            incoming_ring_state.disconnect(incoming_term_sig);
+        }
+        incoming_state_sig = 0;
+        incoming_term_sig = 0;
+        incoming_ring_call = null;
+        incoming_ring_state = null;
+        if (audio_available && sound_context != null) {
+            sound_context.cancel(SLOT_CALL_INCOMING);
+        }
+    }
+
+    private void stop_outgoing_ring() {
+        if (outgoing_ring_timer_id != 0) {
+            Source.remove(outgoing_ring_timer_id);
+            outgoing_ring_timer_id = 0;
+        }
+        if (outgoing_ring_call != null && outgoing_state_sig != 0 && SignalHandler.is_connected(outgoing_ring_call, outgoing_state_sig)) {
+            outgoing_ring_call.disconnect(outgoing_state_sig);
+        }
+        if (outgoing_ring_state != null && outgoing_term_sig != 0 && SignalHandler.is_connected(outgoing_ring_state, outgoing_term_sig)) {
+            outgoing_ring_state.disconnect(outgoing_term_sig);
+        }
+        outgoing_state_sig = 0;
+        outgoing_term_sig = 0;
+        outgoing_ring_call = null;
+        outgoing_ring_state = null;
+        if (audio_available && sound_context != null) {
+            sound_context.cancel(SLOT_CALL_OUTGOING);
+        }
+    }
+
     private void on_preview_requested(string event_key) {
         switch (event_key) {
             case "message":
@@ -195,6 +380,38 @@ public class Plugin : RootInterface, Object {
             case "attention":
                 play_sound("alert.wav", "bell-window-system", "Preview attention sound", SLOT_PREVIEW);
                 break;
+            case "call-ringtone":
+                play_call_sound("phone-incoming-call.oga", "phone-incoming-call", "Preview call ringtone", SLOT_PREVIEW);
+                break;
+        }
+    }
+
+    private void play_call_sound(string filename, string fallback_event_id, string description, uint32 slot_id) {
+        if (!audio_available || sound_context == null) return;
+
+        SearchPathGenerator? spg = app.search_path_generator;
+        string? sound_path = (spg != null)
+            ? spg.find_sound_file(filename, "/usr/share/sounds/freedesktop/stereo", "freedesktop")
+            : new SearchPathGenerator(null).find_sound_file(filename, "/usr/share/sounds/freedesktop/stereo", "freedesktop");
+
+        if (sound_path != null) {
+            Canberra.Proplist props;
+            if (Canberra.Proplist.create(out props) == Canberra.SUCCESS) {
+                props.sets(Canberra.PROP_MEDIA_FILENAME, sound_path);
+                props.sets(Canberra.PROP_MEDIA_ROLE, "phone");
+                props.sets(Canberra.PROP_EVENT_DESCRIPTION, description);
+                if (sound_context.play_full(slot_id, props) == Canberra.SUCCESS) {
+                    return;
+                }
+            }
+        }
+
+        Canberra.Proplist fallback_props;
+        if (Canberra.Proplist.create(out fallback_props) == Canberra.SUCCESS) {
+            fallback_props.sets(Canberra.PROP_EVENT_ID, fallback_event_id);
+            fallback_props.sets(Canberra.PROP_MEDIA_ROLE, "phone");
+            fallback_props.sets(Canberra.PROP_EVENT_DESCRIPTION, description);
+            sound_context.play_full(slot_id, fallback_props);
         }
     }
 

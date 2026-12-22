@@ -4,7 +4,9 @@
 #include <string.h>
 
 #ifdef HAVE_X11
+#include <gdk/x11/gdkx.h>
 #include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <X11/keysym.h>
 #endif
 
@@ -133,15 +135,14 @@ static gboolean on_x11_io(GIOChannel *source, GIOCondition condition, gpointer u
     LingoX11HotkeyContext *ctx = (LingoX11HotkeyContext *) user_data;
     if (!ctx || !ctx->dpy) return G_SOURCE_REMOVE;
 
-    unsigned int ignore_mask = LockMask | ctx->numlock_mask | ctx->scrolllock_mask |
-                               Button1Mask | Button2Mask | Button3Mask | Button4Mask | Button5Mask;
+    unsigned int relevant_mask = ShiftMask | ControlMask | Mod1Mask | ctx->super_mask;
 
     while (XPending(ctx->dpy) > 0) {
         XEvent ev;
         XNextEvent(ctx->dpy, &ev);
         if (ev.type != KeyPress) continue;
 
-        unsigned int clean_mods = ev.xkey.state & ~ignore_mask;
+        unsigned int clean_mods = ev.xkey.state & relevant_mask;
         KeyCode kc = (KeyCode) ev.xkey.keycode;
         uint32_t ts = (uint32_t) ev.xkey.time;
 
@@ -289,6 +290,51 @@ int lingo_x11_hotkey_bind(
     return LINGO_HOTKEY_OK;
 }
 
+void lingo_x11_activate_window(GtkWindow *window, uint32_t timestamp) {
+    if (window == NULL || !GTK_IS_NATIVE(window)) {
+        return;
+    }
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+    if (surface == NULL) {
+        return;
+    }
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    if (!GDK_IS_X11_SURFACE(surface)) {
+        return;
+    }
+    GdkDisplay *display = gdk_surface_get_display(surface);
+    if (display == NULL || !GDK_IS_X11_DISPLAY(display)) {
+        return;
+    }
+    if (timestamp > 0) {
+        gdk_x11_surface_set_user_time(surface, timestamp);
+    }
+    Display *xdisplay = gdk_x11_display_get_xdisplay(display);
+    Window xid = gdk_x11_surface_get_xid(surface);
+G_GNUC_END_IGNORE_DEPRECATIONS
+
+    if (xdisplay == NULL || xid == 0) {
+        return;
+    }
+
+    Atom net_active_window = XInternAtom(xdisplay, "_NET_ACTIVE_WINDOW", False);
+    XEvent xev;
+    memset(&xev, 0, sizeof(xev));
+    xev.type = ClientMessage;
+    xev.xclient.window = xid;
+    xev.xclient.message_type = net_active_window;
+    xev.xclient.format = 32;
+    xev.xclient.data.l[0] = 2; /* pager / global hotkey indication */
+    xev.xclient.data.l[1] = (long) timestamp;
+    xev.xclient.data.l[2] = 0;
+
+    XSendEvent(xdisplay, DefaultRootWindow(xdisplay), False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &xev);
+    XMapRaised(xdisplay, xid);
+    XFlush(xdisplay);
+}
+
 #else
 
 void *lingo_x11_hotkey_new(void) { return NULL; }
@@ -297,6 +343,9 @@ void lingo_x11_hotkey_unbind(void *ctx, const char *id) { (void) ctx; (void) id;
 int lingo_x11_hotkey_bind(void *ctx, const char *id, const char *accel, LingoX11HotkeyCallback cb, gpointer user_data) {
     (void) ctx; (void) id; (void) accel; (void) cb; (void) user_data;
     return LINGO_HOTKEY_UNSUPPORTED;
+}
+void lingo_x11_activate_window(GtkWindow *window, uint32_t timestamp) {
+    (void) window; (void) timestamp;
 }
 
 #endif

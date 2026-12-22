@@ -8,19 +8,29 @@ namespace Dino.Ui.ConversationSummary {
 public class SubscriptionNotitication : Object {
 
     private StreamInteractor stream_interactor;
-    private Conversation conversation;
-    private ConversationView conversation_view;
+    private Conversation? conversation;
+    private ConversationView? conversation_view;
+    private ulong subscription_request_id = 0;
 
     public SubscriptionNotitication(StreamInteractor stream_interactor) {
         this.stream_interactor = stream_interactor;
 
-        stream_interactor.get_module(PresenceManager.IDENTITY).received_subscription_request.connect((jid, account) => {
+        subscription_request_id = stream_interactor.get_module(PresenceManager.IDENTITY).received_subscription_request.connect((jid, account) => {
             Conversation relevant_conversation = stream_interactor.get_module(ConversationManager.IDENTITY).create_conversation(jid, account, Conversation.Type.CHAT);
             stream_interactor.get_module(ConversationManager.IDENTITY).start_conversation(relevant_conversation);
             if (conversation != null && account.equals(conversation.account) && jid.equals(conversation.counterpart)) {
                 show_pending_subscription_request();
             }
         });
+    }
+
+    public void cleanup() {
+        if (stream_interactor != null && subscription_request_id != 0) {
+            stream_interactor.get_module(PresenceManager.IDENTITY).disconnect(subscription_request_id);
+            subscription_request_id = 0;
+        }
+        conversation = null;
+        conversation_view = null;
     }
 
     public void init(Conversation conversation, ConversationView conversation_view) {
@@ -54,7 +64,7 @@ public class SubscriptionNotitication : Object {
             }
             stream_interactor.get_module(PresenceManager.IDENTITY).request_subscription(conversation.account, conversation.counterpart);
             app.activate_action("accept-subscription", conversation.id);
-            ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
+            ((Dino.Ui.Application) app).focus_conversation_input(conversation);
             conversation_view.remove_notification(box);
         });
         box.append(new Label(_("You do not receive status updates from this contact yet.")) { margin_end=10 });
@@ -73,12 +83,12 @@ public class SubscriptionNotitication : Object {
         GLib.Application app = GLib.Application.get_default();
         accept_button.clicked.connect(() => {
             app.activate_action("accept-subscription", conversation.id);
-            ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
+            ((Dino.Ui.Application) app).focus_conversation_input(conversation);
             conversation_view.remove_notification(box);
         });
         deny_button.clicked.connect(() => {
             app.activate_action("deny-subscription", conversation.id);
-            ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
+            ((Dino.Ui.Application) app).focus_conversation_input(conversation);
             conversation_view.remove_notification(box);
         });
 
@@ -94,7 +104,7 @@ public class SubscriptionNotitication : Object {
             block_button.add_css_class("destructive-action");
             block_button.clicked.connect(() => {
                 presence_manager.deny_and_block(conversation.account, conversation.counterpart);
-                ((Dino.Ui.Application) app).window.conversation_view.chat_input.chat_text_view.text_view.grab_focus();
+                ((Dino.Ui.Application) app).focus_conversation_input(conversation);
                 conversation_view.remove_notification(box);
             });
             box.append(block_button);

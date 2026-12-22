@@ -405,9 +405,21 @@ public class FileManager : StreamInteractionModule, Object {
 
     private async void handle_incoming_file(FileProvider file_provider, string info, Jid from, DateTime time, DateTime local_time, Conversation conversation, FileReceiveData receive_data, FileMeta file_meta) {
         FileTransfer file_transfer = create_file_transfer_from_provider_incoming(file_provider, info, from, time, local_time, conversation, receive_data, file_meta);
+        if (file_meta.sticker_pack != null) {
+            file_transfer.is_sticker_flag = true;
+            file_transfer.sticker_pack = file_meta.sticker_pack;
+        }
         stream_interactor.get_module(FileTransferStorage.IDENTITY).add_file(file_transfer);
 
-        if (is_sender_trustworthy(file_transfer, conversation)) {
+        bool fulfilled_locally = false;
+        if (file_transfer.is_sticker()) {
+            StickerSyncManager? sticker_sync = stream_interactor.get_module(StickerSyncManager.IDENTITY);
+            if (sticker_sync != null) {
+                fulfilled_locally = sticker_sync.try_fulfill_file_transfer_locally(file_transfer, file_transfer.sticker_pack, file_transfer.file_name);
+            }
+        }
+
+        if (!fulfilled_locally && is_sender_trustworthy(file_transfer, conversation)) {
             try {
                 yield get_file_meta(file_provider, file_transfer, conversation, receive_data);
             } catch (Error e) {
@@ -456,6 +468,7 @@ public class FileMeta {
     public int64 size = -1;
     public string? mime_type = null;
     public string? file_name = null;
+    public string? sticker_pack = null;
     public Encryption encryption = Encryption.NONE;
 }
 

@@ -30,6 +30,12 @@ public class FileImageWidget : Widget {
     private Label file_size_label = new Label(null) { halign=Align.START, valign=Align.END, margin_bottom=4, margin_start=4, visible=false };
 
     private FileTransfer file_transfer;
+    private bool is_disposed = false;
+    private MenuButton? overlay_menu_button = null;
+    private EventControllerMotion? motion_controller = null;
+    private ulong ft_state_handler_id = 0;
+    private ulong ft_sources_handler_id = 0;
+    private uint progress_hide_timeout_id = 0;
 
     private FileTransmissionProgress transmission_progress = new FileTransmissionProgress() { halign=Align.CENTER, valign=Align.CENTER, visible=false };
 
@@ -59,6 +65,7 @@ public class FileImageWidget : Widget {
         menu_model.append(_("Save as…"), "file.save_as");
         Gtk.PopoverMenu popover_menu = new Gtk.PopoverMenu.from_model(menu_model);
         button.popover = popover_menu;
+        overlay_menu_button = button;
         image_overlay_toolbar.append(button);
         image_overlay_toolbar.add_css_class("card");
         image_overlay_toolbar.add_css_class("toolbar");
@@ -82,36 +89,48 @@ public class FileImageWidget : Widget {
         stack.add_controller(gesture_click_controller);
 
         EventControllerMotion this_motion_events = new EventControllerMotion();
+        motion_controller = this_motion_events;
         this.add_controller(this_motion_events);
         this_motion_events.enter.connect((controller, x, y) => {
-            (controller.widget as FileImageWidget).on_motion_event_enter();
+            FileImageWidget? self_w = controller.widget as FileImageWidget;
+            if (self_w == null || self_w.is_disposed) return;
+            self_w.on_motion_event_enter();
         });
-        attach_on_motion_event_leave(this_motion_events, button);
-    }
-
-    private static void attach_on_motion_event_leave(EventControllerMotion this_motion_events, MenuButton button) {
         this_motion_events.leave.connect((controller) => {
-            if (button.popover != null && button.popover.visible) return;
-
-            (controller.widget as FileImageWidget).image_overlay_toolbar.visible = false;
-            (controller.widget as FileImageWidget).file_size_label.visible = false;
+            FileImageWidget? self_w = controller.widget as FileImageWidget;
+            if (self_w == null || self_w.is_disposed) return;
+            if (self_w.overlay_menu_button != null && self_w.overlay_menu_button.popover != null && self_w.overlay_menu_button.popover.visible) return;
+            if (self_w.image_overlay_toolbar != null) self_w.image_overlay_toolbar.visible = false;
+            if (self_w.file_size_label != null) self_w.file_size_label.visible = false;
         });
     }
 
     private void on_motion_event_enter() {
+        if (is_disposed) return;
         image_overlay_toolbar.visible = show_image_overlay_toolbar;
         file_size_label.visible = file_transfer != null && file_transfer.direction == FileTransfer.DIRECTION_RECEIVED && file_transfer.state == FileTransfer.State.NOT_STARTED && !file_transfer.sfs_sources.is_empty;
     }
 
     public async void set_file_transfer(FileTransfer file_transfer) {
+        if (is_disposed) return;
+        if (this.file_transfer != null) {
+            if (ft_state_handler_id != 0) {
+                this.file_transfer.disconnect(ft_state_handler_id);
+                ft_state_handler_id = 0;
+            }
+            if (ft_sources_handler_id != 0) {
+                this.file_transfer.disconnect(ft_sources_handler_id);
+                ft_sources_handler_id = 0;
+            }
+        }
         this.file_transfer = file_transfer;
 
         this.file_transfer.bind_property("size", file_size_label, "label", BindingFlags.SYNC_CREATE, file_size_label_transform);
         this.file_transfer.bind_property("size", transmission_progress, "file-size", BindingFlags.SYNC_CREATE);
         this.file_transfer.bind_property("transferred-bytes", transmission_progress, "transferred-size");
 
-        file_transfer.notify["state"].connect(refresh_state);
-        file_transfer.sources_changed.connect(refresh_state);
+        ft_state_handler_id = file_transfer.notify["state"].connect(refresh_state);
+        ft_sources_handler_id = file_transfer.sources_changed.connect(refresh_state);
         refresh_state();
     }
 
@@ -121,6 +140,7 @@ public class FileImageWidget : Widget {
     }
 
     private void refresh_state() {
+        if (is_disposed || file_transfer == null) return;
         if ((state == EMPTY || state == PREVIEW) && file_transfer.path != null) {
             load_from_file.begin(file_transfer.get_file(), file_transfer.file_name);
             show_image_overlay_toolbar = true;
@@ -140,11 +160,16 @@ public class FileImageWidget : Widget {
             transmission_progress.visible = true;
             show_image_overlay_toolbar = false;
         } else if (transmission_progress.visible) {
-            Timeout.add(250, () => {
+            if (progress_hide_timeout_id != 0) {
+                Source.remove(progress_hide_timeout_id);
+            }
+            progress_hide_timeout_id = Timeout.add(250, () => {
+                progress_hide_timeout_id = 0;
+                if (is_disposed) return Source.REMOVE;
                 transmission_progress.transferred_size = transmission_progress.file_size;
                 transmission_progress.visible = false;
                 show_image_overlay_toolbar = true;
-                return false;
+                return Source.REMOVE;
             });
         }
 
@@ -168,7 +193,7 @@ public class FileImageWidget : Widget {
     }
 
     private void start_gif_animation() {
-        if (gif_animation == null || gif_iter == null || gif_picture == null) return;
+        if (is_disposed || gif_animation == null || gif_iter == null || gif_picture == null) return;
         if (!((Gtk.Widget) this).get_mapped()) return;
         if (gif_timeout_id != 0) return;
 
@@ -178,11 +203,14 @@ public class FileImageWidget : Widget {
 
         gif_timeout_id = Timeout.add((uint) delay, () => {
             gif_timeout_id = 0;
-            if (gif_iter == null || gif_picture == null || !((Gtk.Widget) this).get_mapped()) {
+            if (is_disposed || gif_iter == null || gif_picture == null || !((Gtk.Widget) this).get_mapped()) {
                 return Source.REMOVE;
             }
             gif_iter.advance(null);
-            gif_picture.paintable = Texture.for_pixbuf(gif_iter.get_pixbuf());
+            Gdk.Pixbuf? frame = gif_iter.get_pixbuf();
+            if (frame != null) {
+                gif_picture.paintable = Texture.for_pixbuf(frame);
+            }
             start_gif_animation();
             return Source.REMOVE;
         });
@@ -196,29 +224,35 @@ public class FileImageWidget : Widget {
     }
 
     public async void load_from_file(File file, string file_name) throws GLib.Error {
+        if (is_disposed) return;
         int min_dim = is_sticker ? 32 : 64;
         string? file_path = file.get_path();
         bool is_gif = (file_transfer != null && file_transfer.mime_type == "image/gif") || file_name.down().has_suffix(".gif");
         if (is_gif && file_path != null) {
             try {
                 var anim = new PixbufAnimation.from_file(file_path);
+                if (is_disposed) return;
                 if (anim != null && !anim.is_static_image()) {
                     stop_gif_animation();
                     gif_animation = anim;
                     gif_iter = anim.get_iter(null);
-                    FixedRatioPicture anim_image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
-                    anim_image.paintable = Texture.for_pixbuf(gif_iter.get_pixbuf());
-                    gif_picture = anim_image;
-                    stack.add_child(anim_image);
-                    stack.set_visible_child(anim_image);
-                    start_gif_animation();
-                    return;
+                    Gdk.Pixbuf? first_frame = gif_iter.get_pixbuf();
+                    if (first_frame != null) {
+                        FixedRatioPicture anim_image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
+                        anim_image.paintable = Texture.for_pixbuf(first_frame);
+                        gif_picture = anim_image;
+                        stack.add_child(anim_image);
+                        stack.set_visible_child(anim_image);
+                        start_gif_animation();
+                        return;
+                    }
                 }
             } catch (Error e) {
                 debug("Failed to load GIF animation for %s: %s", file_name, e.message);
             }
         }
 
+        if (is_disposed) return;
         FixedRatioPicture image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
 
         // Work-around because Gtk.Picture does not apply the orientation itself
@@ -231,6 +265,7 @@ public class FileImageWidget : Widget {
     }
 
     public async void load_from_thumbnail(FileTransfer file_transfer) throws GLib.Error {
+        if (is_disposed) return;
         this.file_transfer = file_transfer;
 
         Gdk.Pixbuf? pixbuf = null;
@@ -323,7 +358,31 @@ public class FileImageWidget : Widget {
     }
 
     public override void dispose() {
+        if (is_disposed) {
+            base.dispose();
+            return;
+        }
+        is_disposed = true;
         stop_gif_animation();
+        if (progress_hide_timeout_id != 0) {
+            Source.remove(progress_hide_timeout_id);
+            progress_hide_timeout_id = 0;
+        }
+        if (file_transfer != null) {
+            if (ft_state_handler_id != 0) {
+                file_transfer.disconnect(ft_state_handler_id);
+                ft_state_handler_id = 0;
+            }
+            if (ft_sources_handler_id != 0) {
+                file_transfer.disconnect(ft_sources_handler_id);
+                ft_sources_handler_id = 0;
+            }
+        }
+        if (motion_controller != null) {
+            this.remove_controller(motion_controller);
+            motion_controller = null;
+        }
+        overlay_menu_button = null;
         gif_iter = null;
         gif_animation = null;
         gif_picture = null;

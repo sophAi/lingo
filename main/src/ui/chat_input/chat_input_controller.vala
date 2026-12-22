@@ -13,7 +13,6 @@ public class ChatInputController : Object {
 
     public signal void activate_last_message_correction();
     public signal void file_picker_selected();
-    public signal void image_picker_selected();
     public signal void clipboard_pasted();
 
     public new string? conversation_display_name { get; set; }
@@ -29,6 +28,8 @@ public class ChatInputController : Object {
 
     private ContentItem? quoted_content_item = null;
     private uint attention_status_timeout_id = 0;
+    private ulong received_occupant_role_id = 0;
+    private ulong room_info_updated_id = 0;
 
     public ChatInputController(ChatInput.View chat_input, StreamInteractor stream_interactor) {
         this.chat_input = chat_input;
@@ -52,11 +53,10 @@ public class ChatInputController : Object {
         chat_input.encryption_widget.encryption_changed.connect(on_encryption_changed);
 
         chat_input.file_button.clicked.connect(() => file_picker_selected());
-        chat_input.image_button.clicked.connect(() => image_picker_selected());
         chat_input.attention_button.clicked.connect(() => trigger_attention(null));
 
-        stream_interactor.get_module(MucManager.IDENTITY).received_occupant_role.connect(update_moderated_input_status);
-        stream_interactor.get_module(MucManager.IDENTITY).room_info_updated.connect(update_moderated_input_status);
+        received_occupant_role_id = stream_interactor.get_module(MucManager.IDENTITY).received_occupant_role.connect(update_moderated_input_status);
+        room_info_updated_id = stream_interactor.get_module(MucManager.IDENTITY).room_info_updated.connect(update_moderated_input_status);
 
         status_description_label.activate_link.connect((uri) => {
             if (uri == OPEN_CONVERSATION_DETAILS_URI){
@@ -65,26 +65,40 @@ public class ChatInputController : Object {
             }
             return true;
         });
+    }
 
-        SimpleAction quote_action = new SimpleAction("quote", new VariantType.tuple(new VariantType[]{VariantType.INT32, VariantType.INT32}));
-        quote_action.activate.connect((variant) => {
-            int conversation_id = variant.get_child_value(0).get_int32();
-            Conversation? conversation = stream_interactor.get_module(ConversationManager.IDENTITY).get_conversation_by_id(conversation_id);
-            if (conversation == null || !this.conversation.equals(conversation)) return;
+    public void quote_content_item(int content_item_id) {
+        if (this.conversation == null) return;
+        ContentItem? content_item = stream_interactor.get_module(ContentItemStore.IDENTITY).get_item_by_id(this.conversation, content_item_id);
+        if (content_item == null) return;
 
-            int content_item_id = variant.get_child_value(1).get_int32();
-            ContentItem? content_item = stream_interactor.get_module(ContentItemStore.IDENTITY).get_item_by_id(conversation, content_item_id);
-            if (content_item == null) return;
-
-            quoted_content_item = content_item;
-            var quote_model = new Quote.Model.from_content_item(content_item, conversation, stream_interactor) { can_abort = true };
-            quote_model.aborted.connect(() => {
-                quoted_content_item = null;
-                chat_input.unset_quoted_message();
-            });
-            chat_input.set_quoted_message(Quote.get_widget(quote_model));
+        quoted_content_item = content_item;
+        var quote_model = new Quote.Model.from_content_item(content_item, this.conversation, stream_interactor) { can_abort = true };
+        quote_model.aborted.connect(() => {
+            quoted_content_item = null;
+            chat_input.unset_quoted_message();
         });
-        GLib.Application.get_default().add_action(quote_action);
+        chat_input.set_quoted_message(Quote.get_widget(quote_model));
+        chat_input.do_focus();
+    }
+
+    public void cleanup() {
+        if (stream_interactor != null) {
+            if (received_occupant_role_id != 0) {
+                stream_interactor.get_module(MucManager.IDENTITY).disconnect(received_occupant_role_id);
+                received_occupant_role_id = 0;
+            }
+            if (room_info_updated_id != 0) {
+                stream_interactor.get_module(MucManager.IDENTITY).disconnect(room_info_updated_id);
+                room_info_updated_id = 0;
+            }
+        }
+        if (attention_status_timeout_id != 0) {
+            Source.remove(attention_status_timeout_id);
+            attention_status_timeout_id = 0;
+        }
+        conversation = null;
+        quoted_content_item = null;
     }
 
     public void set_conversation(Conversation conversation) {
@@ -255,6 +269,17 @@ public class ChatInputController : Object {
                 if (!FileUtils.test(seg.emoji_file_path, FileTest.IS_REGULAR)) {
                     continue;
                 }
+                ui_app?.custom_emoji_manager?.record_recent(seg.emoji_file_path);
+                File file = File.new_for_path(seg.emoji_file_path);
+
+                StickerSyncManager? sticker_sync = stream_interactor.get_module(StickerSyncManager.IDENTITY);
+                if (sticker_sync != null) {
+                    bool sent_by_ref = yield sticker_sync.try_send_sticker_by_ref(file, target_conv, seg.emoji_pack_name);
+                    if (sent_by_ref) {
+                        continue;
+                    }
+                }
+
                 bool can_upload = yield file_manager.is_upload_available(target_conv);
                 if (!can_upload) {
                     status_description_label.use_markup = false;
@@ -262,8 +287,6 @@ public class ChatInputController : Object {
                     chat_input.highlight_state_description();
                     continue;
                 }
-                ui_app?.custom_emoji_manager?.record_recent(seg.emoji_file_path);
-                File file = File.new_for_path(seg.emoji_file_path);
                 yield file_manager.send_sticker(file, target_conv, seg.emoji_pack_name);
             }
         }

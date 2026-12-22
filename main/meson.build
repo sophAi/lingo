@@ -181,3 +181,9 @@ install_data(
     'data/sounds/purple/send.wav',
     install_dir: get_option('datadir') / 'dino/sounds/purple'
 )
+install_data(
+    'data/sounds/freedesktop/phone-incoming-call.oga',
+    'data/sounds/freedesktop/phone-outgoing-calling.oga',
+    'data/sounds/freedesktop/phone-outgoing-busy.oga',
+    install_dir: get_option('datadir') / 'dino/sounds/freedesktop'
+)

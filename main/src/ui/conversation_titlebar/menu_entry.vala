@@ -18,17 +18,29 @@ class MenuEntry : Plugins.ConversationTitlebarEntry, Object {
 
         Menu menu_model = new Menu();
         menu_model.append(_("Conversation Details"), "conversation.details");
-        menu_model.append(_("Close Conversation"), "app.close-current-conversation");
+        menu_model.append(_("Close Conversation"), "conversation.close");
         Gtk.PopoverMenu popover_menu = new Gtk.PopoverMenu.from_model(menu_model);
         button.popover = popover_menu;
 
         SimpleActionGroup action_group = new SimpleActionGroup();
         SimpleAction details_action = new SimpleAction("details", null);
         details_action.activate.connect((parameter) => {
+            if (conversation == null) return;
             var variant = new Variant.tuple(new Variant[] {new Variant.int32(conversation.id), new Variant.string("about")});
             GLib.Application.get_default().activate_action("open-conversation-details", variant);
         });
         action_group.insert(details_action);
+        SimpleAction close_action = new SimpleAction("close", null);
+        close_action.activate.connect((parameter) => {
+            if (conversation == null) return;
+            Conversation target = conversation;
+            stream_interactor.get_module(ConversationManager.IDENTITY).close_conversation(target);
+            Dino.Ui.Application? ui_app = GLib.Application.get_default() as Dino.Ui.Application;
+            if (ui_app != null) {
+                ui_app.close_conversation_window(target, true);
+            }
+        });
+        action_group.insert(close_action);
         button.insert_action_group("conversation", action_group);
     }
 

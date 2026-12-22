@@ -23,8 +23,20 @@ public class ConversationViewController : Object {
     private StreamInteractor stream_interactor;
     private Conversation? conversation;
     private uint attention_nudge_timeout_id = 0;
-
-    private const string[] KEY_COMBINATION_CLOSE_CONVERSATION = {"<Ctrl>W", null};
+    private Gee.List<Plugins.ConversationTitlebarEntry> titlebar_entries = new ArrayList<Plugins.ConversationTitlebarEntry>();
+    private CallTitlebarEntry? call_titlebar_entry = null;
+    private ulong received_attention_id = 0;
+    private ulong sent_attention_id = 0;
+    private ulong room_info_updated_id = 0;
+    private ulong private_room_occupant_updated_id = 0;
+    private ulong subject_set_id = 0;
+    private ulong updated_roster_item_id = 0;
+    private ulong local_alias_changed_id = 0;
+    private ulong show_received_id = 0;
+    private ulong received_offline_presence_id = 0;
+    private ulong theme_notify_id = 0;
+    private ulong upload_available_id = 0;
+    private ulong encryption_notify_id = 0;
 
     public ConversationViewController(ConversationView view, ConversationTitlebar titlebar, StreamInteractor stream_interactor) {
         this.view = view;
@@ -35,7 +47,6 @@ public class ConversationViewController : Object {
         this.chat_input_controller = new ChatInputController(view.chat_input, stream_interactor);
         chat_input_controller.activate_last_message_correction.connect(view.conversation_frame.activate_last_message_correction);
         chat_input_controller.file_picker_selected.connect(open_file_picker);
-        chat_input_controller.image_picker_selected.connect(open_image_picker);
         chat_input_controller.clipboard_pasted.connect(on_clipboard_paste);
 
         view.conversation_frame.init(stream_interactor);
@@ -68,16 +79,12 @@ public class ConversationViewController : Object {
             view.conversation_frame.initialize_for_conversation(conversation);
         });
 
-        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conv, from, body) => {
+        received_attention_id = stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_attention.connect((conv, from, body) => {
             if (conversation != null && conversation.equals(conv)) {
-                string time_str = new DateTime.now_local().format("(%H時%M分%S秒)");
-                string name = Util.get_conversation_display_name(stream_interactor, conv);
-                string extra = (body != null && body.strip().length > 0) ? @" ($(body.strip()))" : "";
-                show_attention_banner(@"$time_str $name 正在要求你注意！$extra", true);
-                trigger_attention_nudge();
+                notify_received_attention(conv, body);
             }
         });
-        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).sent_attention.connect((conv) => {
+        sent_attention_id = stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).sent_attention.connect((conv) => {
             if (conversation != null && conversation.equals(conv)) {
                 string time_str = new DateTime.now_local().format("(%H時%M分%S秒)");
                 string name = Util.get_conversation_display_name(stream_interactor, conv);
@@ -86,83 +93,147 @@ public class ConversationViewController : Object {
         });
 
         titlebar.avatar_clicked.connect(show_header_avatar_menu);
+        titlebar.title_double_clicked.connect(open_conversation_details);
 
         // Update conversation display name & topic
         this.bind_property("conversation-display-name", titlebar, "title");
         this.bind_property("conversation-topic", titlebar, "subtitle");
-        stream_interactor.get_module(MucManager.IDENTITY).room_info_updated.connect((account, jid) => {
+        room_info_updated_id = stream_interactor.get_module(MucManager.IDENTITY).room_info_updated.connect((account, jid) => {
             if (conversation != null && conversation.counterpart.equals_bare(jid) && conversation.account.equals(account)) {
                 update_conversation_display_name();
             }
         });
-        stream_interactor.get_module(MucManager.IDENTITY).private_room_occupant_updated.connect((account, room, occupant) => {
+        private_room_occupant_updated_id = stream_interactor.get_module(MucManager.IDENTITY).private_room_occupant_updated.connect((account, room, occupant) => {
             if (conversation != null && conversation.counterpart.equals_bare(room.bare_jid) && conversation.account.equals(account)) {
                 update_conversation_display_name();
             }
         });
-        stream_interactor.get_module(MucManager.IDENTITY).subject_set.connect((account, jid, subject) => {
+        subject_set_id = stream_interactor.get_module(MucManager.IDENTITY).subject_set.connect((account, jid, subject) => {
             if (conversation != null && conversation.counterpart.equals_bare(jid) && conversation.account.equals(account)) {
                 update_conversation_topic(subject);
             }
         });
-        stream_interactor.get_module(RosterManager.IDENTITY).updated_roster_item.connect((account, jid, roster_item) => {
-            if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals(jid)) {
+        updated_roster_item_id = stream_interactor.get_module(RosterManager.IDENTITY).updated_roster_item.connect((account, jid, roster_item) => {
+            if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
                 update_conversation_display_name();
             }
         });
-        stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect((jid, account) => {
+        local_alias_changed_id = stream_interactor.get_module(RosterManager.IDENTITY).local_alias_changed.connect((account, jid, alias) => {
+            if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
+                update_conversation_display_name();
+            }
+        });
+        show_received_id = stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect((jid, account) => {
             if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
                 update_conversation_presence();
             }
         });
-        stream_interactor.get_module(PresenceManager.IDENTITY).received_offline_presence.connect((jid, account) => {
+        received_offline_presence_id = stream_interactor.get_module(PresenceManager.IDENTITY).received_offline_presence.connect((jid, account) => {
             if (conversation != null && conversation.account.equals(account) && conversation.counterpart.equals_bare(jid)) {
                 update_conversation_presence();
             }
         });
         if (app != null && app.settings != null) {
-            app.settings.notify["ui-classic-3d"].connect(() => {
+            theme_notify_id = app.settings.notify["ui-classic-3d"].connect(() => {
                 if (conversation != null) update_conversation_presence();
             });
         }
 
-        stream_interactor.get_module(FileManager.IDENTITY).upload_available.connect(update_file_upload_status);
+        upload_available_id = stream_interactor.get_module(FileManager.IDENTITY).upload_available.connect(update_file_upload_status);
 
-        // Headerbar plugins
-        app.plugin_registry.register_contact_titlebar_entry(new MenuEntry(stream_interactor));
-        app.plugin_registry.register_contact_titlebar_entry(search_menu_entry);
-        app.plugin_registry.register_contact_titlebar_entry(new OccupantsEntry(stream_interactor));
-        app.plugin_registry.register_contact_titlebar_entry(new CallTitlebarEntry(stream_interactor));
-        foreach(var entry in app.plugin_registry.conversation_titlebar_entries) {
+        // Per-window headerbar entries (keep only Call and Search buttons)
+        call_titlebar_entry = new CallTitlebarEntry(stream_interactor);
+        titlebar_entries.add(search_menu_entry);
+        titlebar_entries.add(call_titlebar_entry);
+        foreach(var entry in titlebar_entries) {
             Widget? button = entry.get_widget(Plugins.WidgetType.GTK4) as Widget;
             if (button == null) {
                 continue;
             }
             titlebar.insert_button(button);
         }
+    }
 
-        Shortcut shortcut = new Shortcut(new KeyvalTrigger(Key.U, ModifierType.CONTROL_MASK), new CallbackAction(() => {
-            if (conversation == null) return false;
-            stream_interactor.get_module(FileManager.IDENTITY).is_upload_available.begin(conversation, (_, res) => {
-                if (stream_interactor.get_module(FileManager.IDENTITY).is_upload_available.end(res)) {
-                    open_file_picker();
-                }
-            });
-            return false;
-        }));
-        ((Gtk.Window)view.get_root()).add_shortcut(shortcut);
+    public void quote_content_item(int content_item_id) {
+        chat_input_controller.quote_content_item(content_item_id);
+    }
 
-        SimpleAction close_conversation_action = new SimpleAction("close-current-conversation", null);
-        close_conversation_action.activate.connect(() => {
-            stream_interactor.get_module(ConversationManager.IDENTITY).close_conversation(conversation);
-        });
-        app.add_action(close_conversation_action);
-        app.set_accels_for_action("app.close-current-conversation", KEY_COMBINATION_CLOSE_CONVERSATION);
+    public void notify_received_attention(Conversation conv, string? body) {
+        string time_str = new DateTime.now_local().format("(%H時%M分%S秒)");
+        string name = Util.get_conversation_display_name(stream_interactor, conv);
+        string extra = (body != null && body.strip().length > 0) ? @" ($(body.strip()))" : "";
+        show_attention_banner(@"$time_str $name 正在要求你注意！$extra", true);
+        trigger_attention_nudge();
+    }
+
+    public void cleanup() {
+        if (stream_interactor != null) {
+            if (received_attention_id != 0) {
+                stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).disconnect(received_attention_id);
+                received_attention_id = 0;
+            }
+            if (sent_attention_id != 0) {
+                stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).disconnect(sent_attention_id);
+                sent_attention_id = 0;
+            }
+            if (room_info_updated_id != 0) {
+                stream_interactor.get_module(MucManager.IDENTITY).disconnect(room_info_updated_id);
+                room_info_updated_id = 0;
+            }
+            if (private_room_occupant_updated_id != 0) {
+                stream_interactor.get_module(MucManager.IDENTITY).disconnect(private_room_occupant_updated_id);
+                private_room_occupant_updated_id = 0;
+            }
+            if (subject_set_id != 0) {
+                stream_interactor.get_module(MucManager.IDENTITY).disconnect(subject_set_id);
+                subject_set_id = 0;
+            }
+            if (updated_roster_item_id != 0) {
+                stream_interactor.get_module(RosterManager.IDENTITY).disconnect(updated_roster_item_id);
+                updated_roster_item_id = 0;
+            }
+            if (local_alias_changed_id != 0) {
+                stream_interactor.get_module(RosterManager.IDENTITY).disconnect(local_alias_changed_id);
+                local_alias_changed_id = 0;
+            }
+            if (show_received_id != 0) {
+                stream_interactor.get_module(PresenceManager.IDENTITY).disconnect(show_received_id);
+                show_received_id = 0;
+            }
+            if (received_offline_presence_id != 0) {
+                stream_interactor.get_module(PresenceManager.IDENTITY).disconnect(received_offline_presence_id);
+                received_offline_presence_id = 0;
+            }
+            if (upload_available_id != 0) {
+                stream_interactor.get_module(FileManager.IDENTITY).disconnect(upload_available_id);
+                upload_available_id = 0;
+            }
+        }
+        if (app != null && app.settings != null && theme_notify_id != 0) {
+            app.settings.disconnect(theme_notify_id);
+            theme_notify_id = 0;
+        }
+        if (this.conversation != null && encryption_notify_id != 0) {
+            this.conversation.disconnect(encryption_notify_id);
+            encryption_notify_id = 0;
+        }
+        if (attention_nudge_timeout_id != 0) {
+            Source.remove(attention_nudge_timeout_id);
+            attention_nudge_timeout_id = 0;
+        }
+        unset_conversation();
+        if (call_titlebar_entry != null) {
+            call_titlebar_entry.cleanup();
+        }
+        chat_input_controller.cleanup();
+        view.conversation_frame.cleanup();
+        this.conversation = null;
     }
 
     public void select_conversation(Conversation? conversation, bool default_initialize_conversation) {
-        if (this.conversation != null) {
-            conversation.notify["encryption"].disconnect(update_file_upload_status);
+        if (this.conversation != null && encryption_notify_id != 0) {
+            this.conversation.disconnect(encryption_notify_id);
+            encryption_notify_id = 0;
         }
         if (overlay_dialog != null) {
             overlay_dialog.destroy();
@@ -177,7 +248,7 @@ public class ConversationViewController : Object {
 //        view.list_view.set_model(selection_model);
 //        view.at_current_content = true;
 
-        conversation.notify["encryption"].connect(update_file_upload_status);
+        encryption_notify_id = conversation.notify["encryption"].connect(update_file_upload_status);
 
         chat_input_controller.set_conversation(conversation);
 
@@ -186,7 +257,7 @@ public class ConversationViewController : Object {
         update_conversation_presence();
         titlebar.set_avatar_model(new ViewModel.CompatAvatarPictureModel(stream_interactor).set_conversation(conversation));
 
-        foreach(Plugins.ConversationTitlebarEntry e in this.app.plugin_registry.conversation_titlebar_entries) {
+        foreach(Plugins.ConversationTitlebarEntry e in titlebar_entries) {
             e.set_conversation(conversation);
         }
 
@@ -202,6 +273,15 @@ public class ConversationViewController : Object {
         conversation_topic = null;
         titlebar.set_presence_icon(null);
         titlebar.set_avatar_model(null);
+        foreach(Plugins.ConversationTitlebarEntry e in titlebar_entries) {
+            e.unset_conversation();
+        }
+    }
+
+    private void open_conversation_details() {
+        if (conversation == null) return;
+        var variant = new Variant.tuple(new Variant[] { new Variant.int32(conversation.id), new Variant.string("about") });
+        GLib.Application.get_default().activate_action("open-conversation-details", variant);
     }
 
     private void show_header_avatar_menu() {
@@ -223,6 +303,13 @@ public class ConversationViewController : Object {
         box.margin_bottom = 4;
         box.margin_start = 4;
         box.margin_end = 4;
+
+        var alias_btn = new Button.with_label("修改好友暱稱…") { has_frame = false };
+        alias_btn.clicked.connect(() => {
+            pop.popdown();
+            BuddyListWindow.prompt_edit_buddy_alias(parent_win, stream_interactor, account, bare_jid);
+        });
+        box.append(alias_btn);
 
         var change_btn = new Button.with_label("更改好友頭像…") { has_frame = false };
         change_btn.clicked.connect(() => {
@@ -286,7 +373,18 @@ public class ConversationViewController : Object {
     }
 
     private void update_conversation_display_name() {
-        conversation_display_name = Util.get_conversation_display_name(stream_interactor, conversation);
+        if (conversation == null) {
+            conversation_display_name = null;
+            return;
+        }
+        string name = Util.get_conversation_display_name(stream_interactor, conversation);
+        conversation_display_name = (conversation.type_ == Conversation.Type.GROUPCHAT)
+            ? name
+            : @"正在跟$(name)交談";
+        MainWindow? parent_win = view.get_root() as MainWindow;
+        if (parent_win != null) {
+            parent_win.update_window_title(name);
+        }
     }
 
     private void update_conversation_topic(string? subtitle = null) {
@@ -342,29 +440,13 @@ public class ConversationViewController : Object {
     }
 
     private void open_file_picker() {
-        FileChooserNative chooser = new FileChooserNative(_("Select file"), view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
+        FileChooserNative chooser = new FileChooserNative("插入檔案或圖片（可多選）", view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
         chooser.select_multiple = true;
-        chooser.response.connect((response) => {
-            if (response == ResponseType.ACCEPT) {
-                var picked = new ArrayList<File>();
-                GLib.ListModel model = chooser.get_files();
-                uint n = model.get_n_items();
-                for (uint i = 0; i < n; i++) {
-                    File? f = model.get_item(i) as File;
-                    if (f != null) picked.add(f);
-                }
-                if (picked.size > 0) {
-                    open_send_files_overlay(picked);
-                }
-            }
-            chooser.destroy();
-        });
-        chooser.show();
-    }
 
-    private void open_image_picker() {
-        FileChooserNative chooser = new FileChooserNative("選擇圖片（可多選建立相簿）", view.get_root() as Gtk.Window, FileChooserAction.OPEN, _("Select"), _("Cancel"));
-        chooser.select_multiple = true;
+        var all_filter = new FileFilter();
+        all_filter.set_filter_name("所有檔案");
+        all_filter.add_pattern("*");
+        chooser.add_filter(all_filter);
 
         var img_filter = new FileFilter();
         img_filter.set_filter_name("圖片檔案");
@@ -374,11 +456,7 @@ public class ConversationViewController : Object {
             }
         }
         chooser.add_filter(img_filter);
-
-        var all_filter = new FileFilter();
-        all_filter.set_filter_name("所有檔案");
-        all_filter.add_pattern("*");
-        chooser.add_filter(all_filter);
+        chooser.set_filter(all_filter);
 
         chooser.response.connect((response) => {
             if (response == ResponseType.ACCEPT) {

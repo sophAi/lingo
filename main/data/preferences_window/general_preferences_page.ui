@@ -73,8 +73,9 @@
                 <property name="spacing">6</property>
                 <property name="valign">center</property>
                 <child>
-                  <object class="GtkColorDialogButton" id="notif_bg_color_button">
+                  <object class="GtkButton" id="notif_bg_color_button">
                     <property name="valign">center</property>
+                    <property name="tooltip-text">點選開啟色彩選擇視窗</property>
                   </object>
                 </child>
                 <child>
@@ -185,6 +186,30 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="notif_position_row">
+            <property name="title">快顯彈出位置</property>
+            <property name="subtitle">選擇通知快顯在螢幕上的出現位置</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="notif_position_dropdown">
+                <property name="valign">center</property>
+                <property name="width-request">180</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="notif_monitor_row">
+            <property name="title">快顯顯示螢幕</property>
+            <property name="subtitle">多螢幕環境下可指定主螢幕、跟隨滑鼠或特定螢幕</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="notif_monitor_dropdown">
+                <property name="valign">center</property>
+                <property name="width-request">220</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <object class="AdwActionRow">
             <property name="title">測試預覽快顯</property>
             <property name="subtitle">連續點擊可立即預覽背景色、透明度、字型、最大筆數堆疊與顯示時間</property>
@@ -262,6 +287,29 @@
                     </style>
                   </object>
                 </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="custom_emoji_preview_size_row">
+            <property name="title">表情包預覽大小</property>
+            <property name="subtitle">調整表情面板中自訂表情包的預覽圖案尺寸（預設：中 64px）</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="custom_emoji_preview_size_dropdown">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="custom_emoji_optimize_row">
+            <property name="title">最佳化大型靜態表情圖檔</property>
+            <property name="subtitle">將超過 256×256 的靜態圖縮圖以加快載入與傳送（跳過 GIF 動畫並自動備份原檔）</property>
+            <child type="suffix">
+              <object class="GtkButton" id="custom_emoji_optimize_button">
+                <property name="label">最佳化靜態圖…</property>
+                <property name="valign">center</property>
               </object>
             </child>
           </object>
@@ -406,6 +454,35 @@
             </child>
           </object>
         </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">語音／視訊通話鈴聲</property>
+            <property name="subtitle">來電時循環響鈴、撥號時播放回鈴音，對方拒接或忙線時播放提示音</property>
+            <property name="activatable-widget">sound_call_ringtone_switch</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="sound_call_ringtone_preview_button">
+                    <property name="icon-name">audio-volume-high-symbolic</property>
+                    <property name="tooltip-text">試聽通話鈴聲</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="sound_call_ringtone_switch">
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
       </object>
     </child>
     <child>
@@ -419,6 +496,30 @@
             <child type="suffix">
               <object class="GtkSwitch" id="classic_3d_switch">
                 <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
+            <property name="title">對話顯示風格</property>
+            <property name="subtitle">切換經典條列 (Pidgin) 或仿 LINE 左右氣泡框（含已讀與旁側灰色時間）</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="chatbox_message_style_dropdown">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_bubble_meta_font_size_row">
+            <property name="title">LINE 氣泡已讀／時間字體大小 (pt)</property>
+            <property name="subtitle">調整 LINE 風格氣泡旁「已讀」、時間與群組發言者等灰字大小（範圍 6–20 pt，預設 9 pt）</property>
+            <property name="activatable-widget">chatbox_bubble_meta_font_size_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="chatbox_bubble_meta_font_size_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
               </object>
             </child>
           </object>
@@ -529,6 +630,187 @@
             <property name="activatable-widget">chatbox_display_days_spin</property>
             <child type="suffix">
               <object class="GtkSpinButton" id="chatbox_display_days_spin">
+                <property name="valign">center</property>
+                <property name="numeric">True</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="buddy_bg_color_row">
+            <property name="title">好友清單背景顏色</property>
+            <property name="subtitle">佈景主題預設</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="buddy_bg_color_button">
+                    <property name="valign">center</property>
+                    <property name="tooltip-text">點選開啟色彩選擇視窗</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="buddy_bg_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復好友清單預設背景與不透明度</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="buddy_opacity_row">
+            <property name="title">好友清單不透明度 (%)</property>
+            <property name="subtitle">100% 為完全不透明，數值越低越透明（20%–100%）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">8</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkScale" id="buddy_opacity_scale">
+                    <property name="orientation">horizontal</property>
+                    <property name="width-request">140</property>
+                    <property name="draw-value">False</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSpinButton" id="buddy_opacity_spin">
+                    <property name="valign">center</property>
+                    <property name="numeric">True</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_bg_color_row">
+            <property name="title">對話框背景顏色</property>
+            <property name="subtitle">佈景主題預設</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="chatbox_bg_color_button">
+                    <property name="valign">center</property>
+                    <property name="tooltip-text">點選開啟色彩選擇視窗</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chatbox_bg_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復對話框預設背景與不透明度</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_opacity_row">
+            <property name="title">對話框不透明度 (%)</property>
+            <property name="subtitle">100% 為完全不透明，數值越低越透明（20%–100%）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">8</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkScale" id="chatbox_opacity_scale">
+                    <property name="orientation">horizontal</property>
+                    <property name="width-request">140</property>
+                    <property name="draw-value">False</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSpinButton" id="chatbox_opacity_spin">
+                    <property name="valign">center</property>
+                    <property name="numeric">True</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_input_bg_color_row">
+            <property name="title">對話輸入框背景顏色</property>
+            <property name="subtitle">佈景主題預設</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="chatbox_input_bg_color_button">
+                    <property name="valign">center</property>
+                    <property name="tooltip-text">點選開啟色彩選擇視窗</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chatbox_input_bg_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">恢復輸入框預設背景與不透明度</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_input_opacity_row">
+            <property name="title">對話輸入框背景不透明度 (%)</property>
+            <property name="subtitle">100% 為完全不透明，數值越低越透出視窗灰底（20%–100%，不影響輸入文字清晰度）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">8</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkScale" id="chatbox_input_opacity_scale">
+                    <property name="orientation">horizontal</property>
+                    <property name="width-request">140</property>
+                    <property name="draw-value">False</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSpinButton" id="chatbox_input_opacity_spin">
+                    <property name="valign">center</property>
+                    <property name="numeric">True</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_input_rows_row">
+            <property name="title">對話輸入框高度 (行數)</property>
+            <property name="subtitle">設定輸入框的最小顯示行數（範圍 1–10 行，預設 1 行）</property>
+            <property name="activatable-widget">chatbox_input_rows_spin</property>
+            <child type="suffix">
+              <object class="GtkSpinButton" id="chatbox_input_rows_spin">
                 <property name="valign">center</property>
                 <property name="numeric">True</property>
               </object>

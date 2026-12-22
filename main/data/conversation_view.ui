@@ -12,6 +12,9 @@
                         <child>
                             <object class="GtkOverlay" id="conversation_overlay">
                                 <property name="vexpand">True</property>
+                                <style>
+                                    <class name="lingo-conversation-area"/>
+                                </style>
                                 <child>
                                     <object class="DinoUiConversationSummaryConversationView" id="conversation_frame">
                                     </object>

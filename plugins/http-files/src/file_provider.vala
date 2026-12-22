@@ -46,14 +46,15 @@ public class FileProvider : Dino.FileProvider, Object {
             bool normal_file = oob_url != null && oob_url == message.body && FileProvider.http_url_regex.match(message.body);
             bool omemo_file = FileProvider.omemo_url_regex.match(message.body);
             if (normal_file || omemo_file) {
-                outer.on_file_message(message, conversation);
+                string? sticker_pack = Xep.Stickers.get_sticker_pack(stanza);
+                outer.on_file_message(message, conversation, sticker_pack);
                 return true;
             }
             return false;
         }
     }
 
-    private void on_file_message(Entities.Message message, Conversation conversation) {
+    private void on_file_message(Entities.Message message, Conversation conversation, string? sticker_pack = null) {
         var additional_info = message.id.to_string();
 
         var receive_data = new HttpFileReceiveData();
@@ -61,6 +62,7 @@ public class FileProvider : Dino.FileProvider, Object {
 
         var file_meta = new HttpFileMeta();
         file_meta.file_name = extract_file_name_from_url(message.body);
+        file_meta.sticker_pack = sticker_pack;
         file_meta.message = message;
 
         file_incoming(additional_info, message.from, message.time, message.local_time, conversation, receive_data, file_meta);

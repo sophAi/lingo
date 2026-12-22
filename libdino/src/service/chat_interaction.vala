@@ -59,10 +59,24 @@ public class ChatInteraction : StreamInteractionModule, Object {
     }
 
     public void on_window_focus_in(Conversation? conversation) {
+        if (conversation != null && selected_conversation != null && !selected_conversation.equals(conversation) && focus_in) {
+            on_conversation_unfocused(selected_conversation);
+        }
+        if (conversation != null) {
+            selected_conversation = conversation;
+        }
         on_conversation_focused(conversation);
     }
 
     public void on_window_focus_out(Conversation? conversation) {
+        if (conversation != null && selected_conversation != null && !selected_conversation.equals(conversation)) {
+            focused_out(conversation);
+            if (last_input_interaction.has_key(conversation)) {
+                send_chat_state_notification(conversation, Xep.ChatStateNotifications.STATE_PAUSED);
+                last_input_interaction.unset(conversation);
+            }
+            return;
+        }
         on_conversation_unfocused(conversation);
     }
 

@@ -138,41 +138,26 @@ window.lingo-classic-3d spinbutton:focus-within {
                 0 0 0 1px alpha(#1f9ede, 0.35);
 }
 
-/* Chatbox tabs */
-window.lingo-classic-3d .lingo-chat-tabs {
-    background-image: linear-gradient(to bottom, #d6d6d6, #c6c6c6);
-    border-bottom: 1px solid #949494;
-    padding: 4px 6px 0 6px;
-}
-
-window.lingo-classic-3d .lingo-chat-tab {
-    background-image: linear-gradient(to bottom, #e3e3e3, #c9c9c9);
-    border: 1px solid #9a9a9a;
-    border-bottom: none;
-    border-radius: 5px 5px 0 0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.70);
-    padding: 2px 6px;
-}
-
-window.lingo-classic-3d .lingo-chat-tab-active {
-    background-image: linear-gradient(to bottom, #fcfcfc, #ececec);
-    border-color: #888888;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
-    font-weight: bold;
-}
-
-window.lingo-classic-3d .lingo-chat-tab-attention {
-    background-image: linear-gradient(to bottom, #ffd19c, #f0a454);
-    border-color: #c96f16;
-}
-
 /* Recessed conversation view */
 window.lingo-classic-3d.lingo-chat-window .dino-conversation {
+    background-color: #d8d8d8;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    margin: 0;
+}
+
+window.lingo-classic-3d.lingo-chat-window .lingo-conversation-area {
     background-color: #f6f6f6;
     border: 1px solid #9e9e9e;
     border-radius: 3px;
     box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.14);
-    margin: 4px 8px 2px 8px;
+    margin: 2px 4px 2px 4px;
+}
+
+window.lingo-classic-3d.lingo-chat-window .dino-chatinput {
+    background-color: #d8d8d8;
+    background-image: none;
 }
 
 /* Chatbox classic Pidgin toolbar with metallic gradient and etched separators */
@@ -182,7 +167,7 @@ window.lingo-classic-3d .lingo-chat-toolbar {
     border-bottom-color: #8d8d8d;
     border-radius: 4px 4px 0 0;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-    padding: 2px 6px;
+    padding: 2px 4px;
     margin-top: 2px;
 }
 

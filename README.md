@@ -1,6 +1,6 @@
 # Lingo
 
-**Lingo** 是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）客製化開發的 Linux 桌面 XMPP 即時通訊軟體，提供經典類 Pidgin 的雙視窗、多分頁與 MATE Panel 系統匣操作體驗，並針對現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
+**Lingo** 是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）客製化開發的 Linux 桌面 XMPP 即時通訊軟體，提供經典類 Pidgin 的雙視窗、單一好友專注對話視窗、可切換仿 LINE 氣泡框模式與 MATE Panel 系統匣操作體驗，並針對 **Linux Mint MATE 27（Ubuntu 26.04 Resolute）** 與現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
 
 ---
 
@@ -12,34 +12,40 @@
 * **傳輸通道加密**：支援 Direct TLS 與 STARTTLS。
 * **本機靜態資料庫加密**：透過 **SQLCipher（AES-256）** 保護 `qlite` 本機資料庫（帳號、訊息索引、設定、對話與 OMEMO/OpenPGP 金鑰庫），並整合 `libsecret` 與 `LINGO_DB_KEY` 環境變數管理金鑰。
 
-### 2. 類 Pidgin 經典立體介面、雙視窗、系統匣與全域快捷鍵
-* **經典立體風格（`ui_classic_3d`，預設啟用）**：採用立體按鈕、銀灰邊框與內建 12 份 **Pidgin 16×16 彩色立體圖示**（`main/data/icons/pidgin/`），對話工具列同時顯示彩色圖示與簡短文字標籤（加密狀態、`傳檔`、`貼圖`、`表情`、`表情包`、`注意！`）；可於偏好設定隨時切回現代扁平 Adwaita 風格。
-* **經典雙視窗與多分頁**：獨立好友清單視窗（`BuddyListWindow`，頂部僅保留目前登入帳號名稱）搭配多分頁對話視窗（`MainWindow`），支援線上狀態分級排序、狀態訊息設定、未讀徽章、**刪除好友**與**隱藏未上線好友**選項。
+### 2. 類 Pidgin 經典立體介面、單一好友對話框、LINE 氣泡模式與全域快捷鍵
+* **經典立體風格（`ui_classic_3d`，預設啟用）**：採用立體按鈕、銀灰邊框與內建 12 份 **Pidgin 16×16 彩色立體圖示**（`main/data/icons/pidgin/`），對話工具列精簡並同時顯示彩色圖示與簡短文字標籤（`插入`、`表情`、`注意！`、加密狀態）；可於偏好設定隨時切回現代扁平 Adwaita 風格。
+* **經典雙視窗與單一好友專注對話視窗**：獨立好友清單視窗（`BuddyListWindow`，頂部僅保留目前登入帳號名稱）搭配專注單一好友的對話視窗（`MainWindow`，取消分頁切換）；頂部左上角顯示「正在跟 `<好友暱稱>` 交談」（**左鍵雙擊**開啟對話詳情，停用右鍵選單），頂部右側僅保留 **Audio/Video Call** 與**搜尋**按鈕。支援線上狀態分級排序、狀態訊息設定、未讀徽章、**本機自訂好友暱稱**（同步套用於好友清單與對話框）、**刪除好友**與**隱藏未上線好友**選項。
+* **仿 LINE 左右氣泡框模式（`chatbox_message_style`，可即時切換）**：偏好設定可於「經典條列 (Pidgin)」與「左右氣泡框 (LINE)」間免重啟即時切換；採用綠色送出氣泡（`#98e165`）／白色接收氣泡（`#ffffff`）、預設柔和藍灰對話底色（`#D8E4F0`）、氣泡旁外側顯示「**已讀**」與灰色時間（`HH:MM`）、群組聊天保留對方發言者小字，並提供獨立的 **「LINE 氣泡已讀／時間字體大小（`6–20 pt`）」** 設定。
+* **背景顏色、不透明度與輸入框外觀**：偏好設定可獨立調整好友清單背景色與不透明度、對話區背景色與視窗不透明度、**對話輸入框背景顏色與不透明度（20%–100%，不影響輸入文字清晰度）** 與 **輸入框高度（1–10 行）**；對話框底部輸入框與工具列周圍固定維持視窗預設灰底（Classic 3D 為 `#d8d8d8`、現代模式為 `@window_bg_color`），並加大色彩選擇視窗方便操作。
 * **MATE Panel 系統匣常駐（SNI）**：使用系統 Pidgin 圖示提供常駐與新訊息閃動提示；點擊切換顯示好友清單，右鍵選單支援顯示好友清單、變更狀態、帳號設定、新訊息閃動、偏好設定與靜音切換。
 * **介面字型、間距與日期分界線**：偏好設定提供可即時搜尋的系統字型下拉選單，可分別調整「好友清單」與「對話框」字型家族、字體大小（`pt`）與對話垂直間距，並支援一鍵重設；對話跨日時自動插入**日期分界線**。
-* **全域快捷鍵（X11）**：偏好設定可自訂全域快捷鍵呼叫或隱藏視窗（對話視窗預設 `<Super>p`、好友清單預設 `<Super>b`），內建按鍵擷取對話框、系統衝突偵測、清除與重設功能。
+* **全域快捷鍵（X11）**：偏好設定可自訂全域快捷鍵呼叫或隱藏視窗（對話視窗預設 `<Super>p` 並**自動聚焦輸入框**、好友清單預設 `<Super>b`），內建按鍵擷取對話框、系統衝突偵測、清除與重設功能（移除原有單視窗選單快捷鍵以免干擾多開）。
 
 ### 3. 互動通知、自訂快顯樣式、頭像管理與多媒體相簿
 * **自訂樣式浮動通知快顯（`CustomPopupNotifier`）**：於 X11 桌面提供無邊框、不搶焦點且不佔工作列的堆疊快顯視窗，支援偏好設定即時調整：
   * **背景顏色**（自動依背景亮度計算高對比文字色）與 **背景不透明度（15%–100%）**
   * **系統字型與字體大小（`pt`）**
+  * **顯示位置**（右下／右上／左下／左上／上方置中／下方置中）與 **指定螢幕／跟隨滑鼠游標**
   * **同時顯示最大筆數（1–10 筆）**：從最新通知開始往前顯示，超過上限自動淘汰最舊項目
   * **顯示持續時間（1–60 秒）**：滑鼠停留於快顯上時暫停倒數
   * **預覽通知快顯**按鈕：可連續點擊即時測試樣式、堆疊順序與自動關閉秒數
   * 關閉自訂快顯時會無縫切回系統 **D-Bus 通知**，並維持套用最大筆數與顯示持續時間。
 * **好友認證與注意提醒**：整合好友訂閱請求管理與 **XEP-0224「注意！」（Attention）** 按鈕及視窗／分頁提醒。
-* **訊息收回（XEP-0424）**：支援 `urn:xmpp:message-retract:1` 收回已傳送的文字、圖片與檔案訊息，即時移除對話列與孤立的日期分界線，並同步遮蔽該日 `.xhtml` 紀錄原文與清理快取媒體檔案。
+* **訊息收回（XEP-0424）**：支援 `urn:xmpp:message-retract:1` 收回已傳送的文字、圖片、貼圖與檔案訊息，即時移除對話列與孤立的日期分界線，並同步遮蔽該日 `.xhtml` 紀錄原文與清理快取媒體檔案。
 * **自己與好友頭像**：支援 **XEP-0054（vCard）**／PEP 更新個人大頭貼（同步給遠端好友），並可自訂、恢復或儲存好友顯示頭像。
-* **自訂表情包、輸入框混排與 GIF 動圖播放**：支援於偏好設定指定表情包資料夾（預設 `<storage_dir>/custom_emojis/`，子資料夾自動分類、最近使用、檔名搜尋、目錄即時監控，支援 PNG / WebP / JPG / GIF）；透過 Chatbox 獨立「**表情包**」按鈕點選插入輸入框游標處，可與文字混排、`Backspace`/`Delete` 刪除並保留分頁草稿，按 `Enter` 依輸入順序循序送出（支援 OMEMO 與 **XEP-0449 Stickers** 標記），對話框以精巧無邊框貼圖呈現（不誤併相簿）並支援 **GIF 動態播放**。
-* **圖片縮圖、燈箱放大與群組相簿**：對話中的圖片以縮圖呈現，點擊可開啟燈箱視窗放大檢視與瀏覽；短時間內連續多張圖片會自動群組為相簿格子檢視。
-* **剪貼簿貼圖、傳檔與語音視訊**：支援剪貼簿貼上圖片、**XEP-0363（HTTP File Upload）**、**XEP-0066（OOB）**、**Jingle RTP（XEP-0166 / 0167）**、**ICE-UDP（XEP-0176）** 與 **STUN/TURN（XEP-0215）** 語音／視訊通話。
+* **整合式表情面板、自訂表情包、GIF 動圖與省頻寬雙向同步**：
+  * 將系統 Emoji 與自訂表情包合併為單一「**表情**」面板（**最近**／**Emoji**／各表情包分類，並於 Emoji 頁提供「更多…」開啟系統完整 `Gtk.EmojiChooser`），搭配精巧 6px 橫／直捲軸與背景縮圖快取；支援 PNG / WebP / JPG / GIF、目錄即時監控、**6 段預覽大小（48–128 px）** 以及靜態圖最佳化工具（`scripts/optimize_custom_emojis.py` 與偏好設定按鈕，保留 GIF 動畫並自動備份原檔）。
+  * 點選表情插入輸入框游標處，可與文字混排及 `Backspace`/`Delete` 刪除，按 `Enter` 依序送出（支援 OMEMO 與 **XEP-0449 Stickers** 標記），對話框以無邊框貼圖呈現並支援 **GIF 動態播放**。
+  * **表情雙向確認省頻寬（`urn:lingo:sticker-ref:0`）**：於 1 對 1 且對方**僅 1 個在線裝置**並支援此協定時（明文與 OMEMO 皆適用），送出前先以 `<iq>` 探測**分類＋檔名**（忽略檔案大小差異，1200ms 逾時保護）；若雙方命中，直接顯示本機圖檔並送出輕量引用訊息（**0 bytes HTTP 上傳與下載**）。若未命中、對方離線、多裝置在線或群組（MUC）則自動退回原傳檔，且接收端仍優先比對本機命中以跳過 HTTP 下載。
+* **合併「插入」按鈕、多選傳檔與圖片燈箱相簿**：單擊「**插入**」開啟多選檔案視窗（支援所有檔案／圖片篩選），自動判斷圖片（無須手動切換貼圖模式，連續多張自動群組為相簿並支援燈箱放大瀏覽）或一般檔案；同時支援剪貼簿貼圖、**XEP-0363（HTTP File Upload）**、**XEP-0066（OOB）**、**Jingle RTP（XEP-0166 / 0167）**、**ICE-UDP（XEP-0176）** 與 **STUN/TURN（XEP-0215）** 語音／視訊通話。
 
-### 4. 原始 Pidgin 音效通知
+### 4. 原始 Pidgin 音效與通話鈴聲通知
 * **`notification-sound` 外掛（`libcanberra`）**：
   * 新訊息／檔案（`receive.wav`，含焦點對話選擇與連發防抖動）
   * 好友上線（`login.wav`，具備帳號連線後 12 秒防上線風暴靜默期與聯絡人去抖動）
   * 「注意！」提醒（`alert.wav`）
-* 優先使用系統 `/usr/share/sounds/purple/`，同時將 5 份原始 Pidgin `.wav`（`alert`、`login`、`logout`、`receive`、`send`）打包於 `main/data/sounds/purple/` 並安裝至 `<datadir>/dino/sounds/purple/` 作為備援；偏好設定頁面可個別開關與即時試聽。
+  * **語音／視訊通話音效**：來電鈴聲（`phone-incoming-call.oga`）、撥號回鈴（`phone-outgoing-calling.oga`）與拒接／忙線提示音（`phone-outgoing-busy.oga`）
+* 優先使用系統 `/usr/share/sounds/purple/` 與 Freedesktop 音效主題，同時將 5 份原始 Pidgin `.wav`（`main/data/sounds/purple/`）與 3 份通話 `.oga`（`main/data/sounds/freedesktop/`）打包備援安裝至 `<datadir>/dino/sounds/`；偏好設定頁面可個別開關與即時試聽。
 
 ### 5. XHTML5 自動日誌、自訂路徑、備份還原與對話清理
 * **XHTML5 / XML 自動歷史紀錄（`plugins/xhtml-logger`）**：自動依帳號／對象／日期寫入標準每日 `.xhtml` 文字日誌至 `logs/`，並本機保存媒體檔案；支援於偏好設定**自訂對話歷史存放路徑**（`history_logs_dir`，含目錄遷移與快速開啟資料夾）。
@@ -52,7 +58,7 @@
 
 ## 快速安裝相依與建置（跨電腦部署）
 
-本專案提供自動化依賴安裝與檢查腳本，適用於 **Debian / Ubuntu 24.04+ / Linux Mint 22.x**：
+本專案提供自動化依賴安裝與檢查腳本，適用於 **Debian / Ubuntu 24.04+ / Linux Mint 22.x & 27**：
 
 ```bash
 git clone https://github.com/sophAi/lingo.git
@@ -80,9 +86,9 @@ meson test -C build --print-errorlogs
 > ./scripts/install_deps.sh --check-only
 > ```
 
-### 打包與安裝 `.deb` 套件（Linux Mint MATE 22.3）
+### 打包與安裝 `.deb` 套件（Linux Mint MATE 27）
 
-可使用 `build_deb.sh` 產出適用於 **Linux Mint 22.3（MATE / Ubuntu 24.04 Noble、`amd64`）** 的 Release `.deb` 安裝包：
+可使用 `build_deb.sh` 產出適用於 **Linux Mint 27（MATE / Ubuntu 26.04 Resolute、`amd64`）** 的 Release `.deb` 安裝包：
 
 ```bash
 # 完整清理建置、執行單元測試並打包至 dist/
@@ -96,7 +102,7 @@ lingo
 dino --profile alice
 ```
 
-* 打包腳本會淨化 `PATH`／環境變數以避免混入外部工具鏈，透過 `dpkg-shlibdeps` 自動推算 Linux Mint 22.3 / Ubuntu 24.04 執行期相依套件，移除開發用標頭與 VAPI，完整包含 7 個外掛與 5 份 Pidgin 備援 `.wav` 音效，並宣告 `Provides/Conflicts/Replaces: dino-im`。
+* 打包腳本會自動偵測 `/etc/os-release` 發行版版本（例如 `mint27` / `resolute`），淨化 `PATH`／環境變數以避免混入外部工具鏈，透過 `dpkg-shlibdeps` 自動推算執行期相依套件，移除開發用標頭與 VAPI，完整包含 7 個外掛、5 份 Pidgin 備援 `.wav` 與 3 份 Freedesktop 通話備援 `.oga` 音效，並宣告 `Provides/Conflicts/Replaces: dino-im`。
 * 常用選項：`--version <ver>`、`--output-dir <dir>`、`--build-dir <dir>`、`--skip-tests`、`--no-strip`、`--clean`。
 
 ---
@@ -106,12 +112,12 @@ dino --profile alice
 | 目錄 | 說明 |
 | :--- | :--- |
 | `qlite/` | SQLite / SQLCipher（AES-256）資料庫抽象封裝層、金鑰提供者與測試 |
-| `xmpp-vala/` | Vala 實作的 XMPP 核心與各項 XEP 協定模組（含 XEP-0224、XEP-0054、XEP-0424 訊息收回、XEP-0449 貼圖等） |
-| `libdino/` | 核心商業邏輯（帳號、聯絡人、訊息、收回、MAM、檔案傳輸、通話、維護備份／還原／清理） |
-| `main/` | GTK4 / libadwaita 雙視窗介面、經典立體 CSS 與 Pidgin 圖示、X11 全域快捷鍵與自訂通知快顯、自訂表情包與 GIF 動圖播放、SNI 系統匣、燈箱相簿與音效資產 |
+| `xmpp-vala/` | Vala 實作的 XMPP 核心與各項 XEP 協定模組（含 XEP-0224、XEP-0054、XEP-0424 訊息收回、XEP-0449 貼圖、`lingo_sticker_ref.vala` 雙向表情探測協定等） |
+| `libdino/` | 核心商業邏輯（帳號、聯絡人、訊息、收回、MAM、檔案傳輸、通話、`sticker_sync.vala` 表情比對同步、維護備份／還原／清理） |
+| `main/` | GTK4 / libadwaita 雙視窗介面、單一好友對話框與 LINE 氣泡樣式、經典立體 CSS 與 Pidgin 圖示、X11 全域快捷鍵與自訂通知快顯、整合式表情面板與 GIF 動圖播放、SNI 系統匣、燈箱相簿與音效資產（`sounds/purple/`、`sounds/freedesktop/`） |
 | `plugins/` | 模組化外掛（`omemo`、`openpgp`、`http-files`、`ice`、`rtp`、`notification-sound`、`xhtml-logger`） |
-| `scripts/` | 跨機相依檢查（`check_deps.sh`）與自動化安裝腳本（`install_deps.sh`） |
-| `build_deb.sh` | 建置並打包 Linux Mint MATE 22.3（`amd64`）專用 `.deb` 安裝套件的腳本 |
+| `scripts/` | 跨機相依檢查（`check_deps.sh`）、自動化安裝腳本（`install_deps.sh`）與靜態表情最佳化腳本（`optimize_custom_emojis.py`） |
+| `build_deb.sh` | 建置並打包 Linux Mint MATE 27（`amd64`，並自動偵測發行版代號）專用 `.deb` 安裝套件的腳本 |
 
 ---
 

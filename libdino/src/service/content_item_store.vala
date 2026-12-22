@@ -136,7 +136,7 @@ public class ContentItemStore : StreamInteractionModule, Object {
     public Message? get_message_for_content_item(Conversation conversation, ContentItem content_item) {
         FileItem? file_item = content_item as FileItem;
         if (file_item != null) {
-            if (file_item.file_transfer.provider != 0 || file_item.file_transfer.info == null) return null;
+            if ((file_item.file_transfer.provider != FileManager.HTTP_PROVIDER_ID && file_item.file_transfer.provider != FileManager.SFS_PROVIDER_ID) || file_item.file_transfer.info == null) return null;
 
             int message_db_id = int.parse(file_item.file_transfer.info);
             return stream_interactor.get_module(MessageStorage.IDENTITY).get_message_by_id(message_db_id, conversation);

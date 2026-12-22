@@ -153,7 +153,7 @@ protected class ConferenceDetailsFragment : Box {
             if (join_result == null || join_result.nick != null) {
                 Conversation conversation = stream_interactor.get_module(ConversationManager.IDENTITY).create_conversation(parsed_jid, account, Conversation.Type.GROUPCHAT);
                 Application app = GLib.Application.get_default() as Application;
-                app.controller.select_conversation(conversation);
+                app.open_conversation_window(conversation, true);
                 joined();
                 return;
             }

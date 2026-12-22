@@ -62,6 +62,7 @@ public class FileWidget : SizeRequestBin {
 
     private FileDefaultWidgetController default_widget_controller;
     private Widget? content = null;
+    private bool is_disposed = false;
 
     public signal void open_file();
     public signal void zoom_file();
@@ -100,6 +101,7 @@ public class FileWidget : SizeRequestBin {
     }
 
     private async void update_widget() {
+        if (is_disposed) return;
         bool show_image = FileImageWidget.can_display(file_transfer);
 
         if (show_image && state != State.IMAGE) {
@@ -114,8 +116,8 @@ public class FileWidget : SizeRequestBin {
                 }
                 yield file_image_widget.set_file_transfer(file_transfer);
 
-                // If the widget changed in the meanwhile, stop
-                if (content != content_bak) return;
+                // If the widget changed or was disposed in the meanwhile, stop
+                if (is_disposed || content != content_bak) return;
 
                 if (content != null) content.unparent();
                 content = file_image_widget;
@@ -125,7 +127,7 @@ public class FileWidget : SizeRequestBin {
             } catch (Error e) { }
         }
 
-        if (!show_image && state != State.DEFAULT) {
+        if (!is_disposed && !show_image && state != State.DEFAULT) {
             if (content != null) content.unparent();
             FileDefaultWidget default_file_widget = new FileDefaultWidget();
             default_widget_controller = new FileDefaultWidgetController(default_file_widget);
@@ -137,11 +139,14 @@ public class FileWidget : SizeRequestBin {
     }
 
     public override void dispose() {
-        if (default_widget_controller != null) default_widget_controller.dispose();
+        if (is_disposed) {
+            base.dispose();
+            return;
+        }
+        is_disposed = true;
         default_widget_controller = null;
         if (content != null) {
             content.unparent();
-            content.dispose();
             content = null;
         }
         base.dispose();

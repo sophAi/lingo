@@ -11,9 +11,12 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public int notif_font_size { get; set; default = 0; }
     public int notif_max_count { get; set; default = 3; }
     public int notif_duration_sec { get; set; default = 6; }
+    public string notif_position { get; set; default = "bottom-right"; }
+    public string notif_monitor { get; set; default = ""; }
     public CustomPopupNotifier? custom_notifier { get; set; }
     public bool convert_emojis { get; set; }
     public string custom_emoji_dir { get; set; default = ""; }
+    public int custom_emoji_preview_size { get; set; default = 64; }
     public CustomEmojiManager? custom_emoji_manager { get; set; }
     public bool tray_icon { get; set; }
     public bool tray_blink_new_message { get; set; }
@@ -22,6 +25,7 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public bool sound_when_focused { get; set; default = false; }
     public bool sound_buddy_online { get; set; default = true; }
     public bool sound_attention { get; set; default = true; }
+    public bool sound_call_ringtone { get; set; default = true; }
     public NotificationEvents? notification_events { get; set; }
     public bool ui_classic_3d { get; set; default = true; }
     public string hotkey_chatbox { get; set; default = "<Super>p"; }
@@ -32,7 +36,16 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public string chatbox_font_family { get; set; default = ""; }
     public int chatbox_font_size { get; set; default = 0; }
     public int chatbox_message_spacing { get; set; default = 2; }
+    public string chatbox_message_style { get; set; default = "pidgin"; }
+    public int chatbox_bubble_meta_font_size { get; set; default = 9; }
     public int chatbox_display_days { get; set; default = 0; }
+    public string buddy_list_bg_color { get; set; default = ""; }
+    public int buddy_list_opacity { get; set; default = 100; }
+    public string chatbox_bg_color { get; set; default = ""; }
+    public int chatbox_opacity { get; set; default = 100; }
+    public string chatbox_input_bg_color { get; set; default = ""; }
+    public int chatbox_input_opacity { get; set; default = 100; }
+    public int chatbox_input_rows { get; set; default = 1; }
     public bool backup_enabled { get; set; default = false; }
     public int backup_interval_days { get; set; default = 7; }
     public int backup_retention_count { get; set; default = 5; }
@@ -56,7 +69,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Switch notification_switch;
     [GtkChild] private unowned Switch notif_custom_popup_switch;
     [GtkChild] private unowned Adw.ActionRow notif_bg_color_row;
-    [GtkChild] private unowned ColorDialogButton notif_bg_color_button;
+    [GtkChild] private unowned Button notif_bg_color_button;
     [GtkChild] private unowned Button notif_style_reset_button;
     [GtkChild] private unowned Adw.ActionRow notif_bg_opacity_row;
     [GtkChild] private unowned Scale notif_bg_opacity_scale;
@@ -68,6 +81,10 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned SpinButton notif_font_size_spin;
     [GtkChild] private unowned SpinButton notif_max_count_spin;
     [GtkChild] private unowned SpinButton notif_duration_sec_spin;
+    [GtkChild] private unowned Adw.ActionRow notif_position_row;
+    [GtkChild] private unowned DropDown notif_position_dropdown;
+    [GtkChild] private unowned Adw.ActionRow notif_monitor_row;
+    [GtkChild] private unowned DropDown notif_monitor_dropdown;
     [GtkChild] private unowned Button notif_preview_button;
     [GtkChild] private unowned Switch emoji_switch;
     [GtkChild] private unowned Adw.ActionRow custom_emoji_dir_row;
@@ -75,6 +92,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Button custom_emoji_dir_choose_button;
     [GtkChild] private unowned Button custom_emoji_dir_rescan_button;
     [GtkChild] private unowned Button custom_emoji_dir_reset_button;
+    [GtkChild] private unowned DropDown custom_emoji_preview_size_dropdown;
+    [GtkChild] private unowned Button custom_emoji_optimize_button;
     [GtkChild] private unowned Switch tray_icon_switch;
     [GtkChild] private unowned Switch tray_blink_switch;
     [GtkChild] private unowned Switch mute_sounds_switch;
@@ -85,7 +104,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Button sound_buddy_online_preview_button;
     [GtkChild] private unowned Switch sound_attention_switch;
     [GtkChild] private unowned Button sound_attention_preview_button;
+    [GtkChild] private unowned Switch sound_call_ringtone_switch;
+    [GtkChild] private unowned Button sound_call_ringtone_preview_button;
     [GtkChild] private unowned Switch classic_3d_switch;
+    [GtkChild] private unowned DropDown chatbox_message_style_dropdown;
+    [GtkChild] private unowned SpinButton chatbox_bubble_meta_font_size_spin;
     [GtkChild] private unowned DropDown buddy_font_dropdown;
     [GtkChild] private unowned Button buddy_font_reset_button;
     [GtkChild] private unowned SpinButton buddy_font_size_spin;
@@ -94,6 +117,22 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned SpinButton chatbox_font_size_spin;
     [GtkChild] private unowned SpinButton chatbox_message_spacing_spin;
     [GtkChild] private unowned SpinButton chatbox_display_days_spin;
+    [GtkChild] private unowned Adw.ActionRow buddy_bg_color_row;
+    [GtkChild] private unowned Button buddy_bg_color_button;
+    [GtkChild] private unowned Button buddy_bg_reset_button;
+    [GtkChild] private unowned Scale buddy_opacity_scale;
+    [GtkChild] private unowned SpinButton buddy_opacity_spin;
+    [GtkChild] private unowned Adw.ActionRow chatbox_bg_color_row;
+    [GtkChild] private unowned Button chatbox_bg_color_button;
+    [GtkChild] private unowned Button chatbox_bg_reset_button;
+    [GtkChild] private unowned Scale chatbox_opacity_scale;
+    [GtkChild] private unowned SpinButton chatbox_opacity_spin;
+    [GtkChild] private unowned Adw.ActionRow chatbox_input_bg_color_row;
+    [GtkChild] private unowned Button chatbox_input_bg_color_button;
+    [GtkChild] private unowned Button chatbox_input_bg_reset_button;
+    [GtkChild] private unowned Scale chatbox_input_opacity_scale;
+    [GtkChild] private unowned SpinButton chatbox_input_opacity_spin;
+    [GtkChild] private unowned SpinButton chatbox_input_rows_spin;
     [GtkChild] private unowned Adw.ActionRow hotkey_chatbox_row;
     [GtkChild] private unowned Button hotkey_chatbox_button;
     [GtkChild] private unowned Button hotkey_chatbox_clear_button;
@@ -140,21 +179,63 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private ViewModel.GeneralPreferencesPage? bound_model = null;
     private bool updating_font_ui = false;
     private bool updating_notif_ui = false;
+    private bool updating_appearance_ui = false;
+    private bool updating_emoji_size_ui = false;
+    private bool updating_style_ui = false;
+    private Gdk.RGBA notif_swatch_rgba = Gdk.RGBA();
+    private Gdk.RGBA buddy_swatch_rgba = Gdk.RGBA();
+    private Gdk.RGBA chatbox_swatch_rgba = Gdk.RGBA();
+    private Gdk.RGBA chatbox_input_swatch_rgba = Gdk.RGBA();
+    private DrawingArea? notif_swatch_area = null;
+    private DrawingArea? buddy_swatch_area = null;
+    private DrawingArea? chatbox_swatch_area = null;
+    private DrawingArea? chatbox_input_swatch_area = null;
+    public Gtk.Window? active_color_picker_window { get; private set; default = null; }
+    public delegate void ColorPickedCallback(Gdk.RGBA rgba);
+    private delegate Gdk.RGBA GetRgbaFunc();
     private int last_buddy_size = 0;
     private int last_chatbox_size = 0;
     private int last_notif_font_size = 0;
     private Gee.ArrayList<string> font_families = new Gee.ArrayList<string>();
+    private Gee.ArrayList<string> monitor_keys = new Gee.ArrayList<string>();
+    private const string[] NOTIF_POS_KEYS = { "bottom-right", "top-right", "bottom-left", "top-left", "top-center", "bottom-center" };
+    private const string[] NOTIF_POS_LABELS = { "右下角", "右上角", "左下角", "左上角", "上方置中", "下方置中" };
+    private const int[] CUSTOM_EMOJI_PREVIEW_SIZES = { 48, 64, 80, 96, 112, 128 };
+    private const string[] CUSTOM_EMOJI_PREVIEW_SIZE_LABELS = {
+        "小 (48px)",
+        "中 (64px，預設)",
+        "大 (80px)",
+        "特大 (96px)",
+        "超大 (112px)",
+        "極大 (128px)"
+    };
 
     construct {
         load_system_font_families();
         configure_font_dropdown(buddy_font_dropdown);
         configure_font_dropdown(chatbox_font_dropdown);
         configure_font_dropdown(notif_font_dropdown);
+        notif_position_dropdown.model = new StringList(NOTIF_POS_LABELS);
+        populate_notif_monitor_dropdown(null);
 
-        notif_bg_color_button.dialog = new ColorDialog() {
-            title = "選擇快顯背景顏色",
-            with_alpha = false
-        };
+        notif_position_dropdown.notify["selected"].connect(() => {
+            if (updating_notif_ui || model == null) return;
+            uint sel = notif_position_dropdown.selected;
+            if (sel < NOTIF_POS_KEYS.length) {
+                model.notif_position = NOTIF_POS_KEYS[sel];
+            }
+        });
+
+        notif_monitor_dropdown.notify["selected"].connect(() => {
+            if (updating_notif_ui || model == null) return;
+            uint sel = notif_monitor_dropdown.selected;
+            if (sel < monitor_keys.size) {
+                model.notif_monitor = monitor_keys[(int) sel];
+            }
+        });
+
+        notif_swatch_rgba.parse("#2b303a");
+        setup_color_swatch_button(notif_bg_color_button, out notif_swatch_area, () => notif_swatch_rgba);
         var opacity_adj = new Adjustment(90, 15, 100, 1, 5, 0);
         notif_bg_opacity_scale.adjustment = opacity_adj;
         notif_bg_opacity_spin.adjustment = opacity_adj;
@@ -162,12 +243,15 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         notif_max_count_spin.adjustment = new Adjustment(3, 1, 10, 1, 1, 0);
         notif_duration_sec_spin.adjustment = new Adjustment(6, 1, 60, 1, 5, 0);
 
-        notif_bg_color_button.notify["rgba"].connect(() => {
-            if (updating_notif_ui || model == null) return;
-            Gdk.RGBA? rgba = notif_bg_color_button.get_rgba();
-            if (rgba != null) {
+        notif_bg_color_button.clicked.connect(() => {
+            if (model == null) return;
+            open_color_picker_dialog("選擇快顯背景顏色", notif_swatch_rgba, (rgba) => {
+                if (model == null) return;
+                rgba.alpha = 1.0f;
+                notif_swatch_rgba = rgba;
                 model.notif_bg_color = CustomPopupNotifier.format_rgba_hex(rgba);
-            }
+                if (notif_swatch_area != null) notif_swatch_area.queue_draw();
+            });
         });
 
         notif_style_reset_button.clicked.connect(() => {
@@ -228,11 +312,96 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             refresh_custom_emoji_label();
             show_toast("已恢復預設自訂表情包目錄");
         });
+        custom_emoji_optimize_button.clicked.connect(on_optimize_custom_emojis_clicked);
+        custom_emoji_preview_size_dropdown.model = new StringList(CUSTOM_EMOJI_PREVIEW_SIZE_LABELS);
+        custom_emoji_preview_size_dropdown.notify["selected"].connect(() => {
+            if (updating_emoji_size_ui || model == null) return;
+            model.custom_emoji_preview_size = preview_size_for_index(custom_emoji_preview_size_dropdown.selected);
+        });
+        chatbox_message_style_dropdown.model = new StringList({ "經典條列 (Pidgin)", "左右氣泡框 (LINE)" });
+        chatbox_message_style_dropdown.notify["selected"].connect(() => {
+            if (updating_style_ui || model == null) return;
+            model.chatbox_message_style = (chatbox_message_style_dropdown.selected == 1) ? "line_bubble" : "pidgin";
+        });
 
         buddy_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
         chatbox_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
+        chatbox_bubble_meta_font_size_spin.adjustment = new Adjustment(9, 6, 20, 1, 2, 0);
         chatbox_message_spacing_spin.adjustment = new Adjustment(2, 0, 24, 1, 2, 0);
         chatbox_display_days_spin.adjustment = new Adjustment(0, 0, 3650, 1, 7, 0);
+        chatbox_input_rows_spin.adjustment = new Adjustment(1, 1, 10, 1, 1, 0);
+
+        buddy_swatch_rgba.parse("#ffffff");
+        setup_color_swatch_button(buddy_bg_color_button, out buddy_swatch_area, () => buddy_swatch_rgba);
+        var buddy_op_adj = new Adjustment(100, 20, 100, 1, 5, 0);
+        buddy_opacity_scale.adjustment = buddy_op_adj;
+        buddy_opacity_spin.adjustment = buddy_op_adj;
+
+        chatbox_swatch_rgba.parse("#f6f6f6");
+        setup_color_swatch_button(chatbox_bg_color_button, out chatbox_swatch_area, () => chatbox_swatch_rgba);
+        var chat_op_adj = new Adjustment(100, 20, 100, 1, 5, 0);
+        chatbox_opacity_scale.adjustment = chat_op_adj;
+        chatbox_opacity_spin.adjustment = chat_op_adj;
+
+        chatbox_input_swatch_rgba.parse("#ffffff");
+        setup_color_swatch_button(chatbox_input_bg_color_button, out chatbox_input_swatch_area, () => chatbox_input_swatch_rgba);
+        var input_op_adj = new Adjustment(100, 20, 100, 1, 5, 0);
+        chatbox_input_opacity_scale.adjustment = input_op_adj;
+        chatbox_input_opacity_spin.adjustment = input_op_adj;
+
+        buddy_bg_color_button.clicked.connect(() => {
+            if (model == null) return;
+            open_color_picker_dialog("選擇好友清單背景顏色", buddy_swatch_rgba, (rgba) => {
+                if (model == null) return;
+                rgba.alpha = 1.0f;
+                buddy_swatch_rgba = rgba;
+                model.buddy_list_bg_color = CustomPopupNotifier.format_rgba_hex(rgba);
+                update_appearance_subtitles();
+                if (buddy_swatch_area != null) buddy_swatch_area.queue_draw();
+            });
+        });
+        buddy_bg_reset_button.clicked.connect(() => {
+            if (model == null) return;
+            model.buddy_list_bg_color = "";
+            model.buddy_list_opacity = 100;
+            sync_appearance_widgets_from_model();
+        });
+
+        chatbox_bg_color_button.clicked.connect(() => {
+            if (model == null) return;
+            open_color_picker_dialog("選擇對話框背景顏色", chatbox_swatch_rgba, (rgba) => {
+                if (model == null) return;
+                rgba.alpha = 1.0f;
+                chatbox_swatch_rgba = rgba;
+                model.chatbox_bg_color = CustomPopupNotifier.format_rgba_hex(rgba);
+                update_appearance_subtitles();
+                if (chatbox_swatch_area != null) chatbox_swatch_area.queue_draw();
+            });
+        });
+        chatbox_bg_reset_button.clicked.connect(() => {
+            if (model == null) return;
+            model.chatbox_bg_color = "";
+            model.chatbox_opacity = 100;
+            sync_appearance_widgets_from_model();
+        });
+
+        chatbox_input_bg_color_button.clicked.connect(() => {
+            if (model == null) return;
+            open_color_picker_dialog("選擇對話輸入框背景顏色", chatbox_input_swatch_rgba, (rgba) => {
+                if (model == null) return;
+                rgba.alpha = 1.0f;
+                chatbox_input_swatch_rgba = rgba;
+                model.chatbox_input_bg_color = CustomPopupNotifier.format_rgba_hex(rgba);
+                update_appearance_subtitles();
+                if (chatbox_input_swatch_area != null) chatbox_input_swatch_area.queue_draw();
+            });
+        });
+        chatbox_input_bg_reset_button.clicked.connect(() => {
+            if (model == null) return;
+            model.chatbox_input_bg_color = "";
+            model.chatbox_input_opacity = 100;
+            sync_appearance_widgets_from_model();
+        });
         backup_interval_spin.adjustment = new Adjustment(7, 1, 365, 1, 7, 0);
         backup_retention_spin.adjustment = new Adjustment(5, 1, 100, 1, 5, 0);
         cleanup_retention_spin.adjustment = new Adjustment(90, 1, 3650, 1, 30, 0);
@@ -298,6 +467,9 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         });
         sound_attention_preview_button.clicked.connect(() => {
             model?.notification_events?.request_sound_preview("attention");
+        });
+        sound_call_ringtone_preview_button.clicked.connect(() => {
+            model?.notification_events?.request_sound_preview("call-ringtone");
         });
 
         history_logs_dir_open_button.clicked.connect(() => {
@@ -482,6 +654,231 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         updating_font_ui = false;
     }
 
+    private void populate_notif_monitor_dropdown(string? saved_key) {
+        monitor_keys.clear();
+        var list = new StringList(null);
+
+        monitor_keys.add("");
+        list.append("自動（主螢幕）");
+
+        monitor_keys.add("cursor");
+        list.append("跟隨滑鼠游標");
+
+        var display = Gdk.Display.get_default();
+        if (display != null) {
+            var monitors = display.get_monitors();
+            uint n = monitors.get_n_items();
+            for (uint i = 0; i < n; i++) {
+                var m = monitors.get_item(i) as Gdk.Monitor;
+                if (m == null) continue;
+                string? conn = m.get_connector();
+                if (conn == null || conn.strip().length == 0) continue;
+                string key = conn.strip();
+                if (monitor_keys.contains(key)) continue;
+                Gdk.Rectangle geom = m.get_geometry();
+                monitor_keys.add(key);
+                list.append("%s (%d×%d)".printf(key, geom.width, geom.height));
+            }
+        }
+
+        string saved = (saved_key ?? "").strip();
+        if (saved.length > 0 && !monitor_keys.contains(saved)) {
+            monitor_keys.add(saved);
+            list.append("%s（目前未連接）".printf(saved));
+        }
+
+        notif_monitor_dropdown.model = list;
+    }
+
+    private uint index_for_notif_position(string? pos) {
+        string target = Dino.Entities.Settings.normalize_notif_position(pos);
+        for (int i = 0; i < NOTIF_POS_KEYS.length; i++) {
+            if (NOTIF_POS_KEYS[i] == target) return (uint) i;
+        }
+        return 0;
+    }
+
+    private uint index_for_notif_monitor(string? mon) {
+        string target = (mon ?? "").strip();
+        for (int i = 0; i < monitor_keys.size; i++) {
+            if (monitor_keys[i] == target) return (uint) i;
+        }
+        return 0;
+    }
+
+    private void setup_color_swatch_button(Button btn, out DrawingArea swatch_area, owned GetRgbaFunc get_rgba) {
+        swatch_area = new DrawingArea() {
+            content_width = 44,
+            content_height = 22
+        };
+        swatch_area.set_draw_func((area, cr, width, height) => {
+            Gdk.RGBA c = get_rgba();
+            double r = 4.0;
+            double x = 0.5, y = 0.5, w = width - 1.0, h = height - 1.0;
+            cr.new_sub_path();
+            cr.arc(x + w - r, y + r, r, -Math.PI / 2.0, 0.0);
+            cr.arc(x + w - r, y + h - r, r, 0.0, Math.PI / 2.0);
+            cr.arc(x + r, y + h - r, r, Math.PI / 2.0, Math.PI);
+            cr.arc(x + r, y + r, r, Math.PI, 3.0 * Math.PI / 2.0);
+            cr.close_path();
+            cr.set_source_rgba(c.red, c.green, c.blue, 1.0);
+            cr.fill_preserve();
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.35);
+            cr.set_line_width(1.0);
+            cr.stroke();
+        });
+        btn.add_css_class("lingo-color-swatch-button");
+        btn.set_child(swatch_area);
+    }
+
+    public Gtk.Window open_color_picker_dialog(string dialog_title, Gdk.RGBA initial_rgba, owned ColorPickedCallback on_picked) {
+        if (active_color_picker_window != null) {
+            active_color_picker_window.close();
+            active_color_picker_window = null;
+        }
+
+        var win = new Gtk.Window() {
+            title = dialog_title,
+            modal = false,
+            resizable = true,
+            default_width = 620,
+            default_height = 540
+        };
+        Gtk.Window? parent_win = this.get_root() as Gtk.Window;
+        if (parent_win != null) {
+            win.transient_for = parent_win;
+        }
+        LingoTheme.apply_window_class(win);
+
+        var root = new Box(Orientation.VERTICAL, 10) {
+            margin_top = 12,
+            margin_bottom = 12,
+            margin_start = 12,
+            margin_end = 12
+        };
+
+        Gdk.RGBA current_rgba = initial_rgba;
+        current_rgba.alpha = 1.0f;
+        bool syncing = false;
+
+        // Top bar: live swatch preview + Hex entry + toggle custom editor
+        var top_row = new Box(Orientation.HORIZONTAL, 8);
+        var preview_area = new DrawingArea() {
+            content_width = 36,
+            content_height = 28
+        };
+        preview_area.set_draw_func((area, cr, width, height) => {
+            double r = 4.0;
+            double x = 0.5, y = 0.5, w = width - 1.0, h = height - 1.0;
+            cr.new_sub_path();
+            cr.arc(x + w - r, y + r, r, -Math.PI / 2.0, 0.0);
+            cr.arc(x + w - r, y + h - r, r, 0.0, Math.PI / 2.0);
+            cr.arc(x + r, y + h - r, r, Math.PI / 2.0, Math.PI);
+            cr.arc(x + r, y + r, r, Math.PI, 3.0 * Math.PI / 2.0);
+            cr.close_path();
+            cr.set_source_rgba(current_rgba.red, current_rgba.green, current_rgba.blue, 1.0);
+            cr.fill_preserve();
+            cr.set_source_rgba(0.0, 0.0, 0.0, 0.35);
+            cr.set_line_width(1.0);
+            cr.stroke();
+        });
+
+        var hex_entry = new Entry() {
+            width_chars = 9,
+            max_length = 9,
+            text = CustomPopupNotifier.format_rgba_hex(current_rgba)
+        };
+        var spacer = new Box(Orientation.HORIZONTAL, 0) { hexpand = true };
+        var editor_toggle = new ToggleButton.with_label("自訂色盤");
+
+        top_row.append(preview_area);
+        top_row.append(hex_entry);
+        top_row.append(spacer);
+        top_row.append(editor_toggle);
+        root.append(top_row);
+
+        // Center: ColorChooserWidget (no outer scroll wrapper)
+        var chooser = new ColorChooserWidget() {
+            use_alpha = false,
+            hexpand = true,
+            vexpand = true
+        };
+        chooser.set_rgba(current_rgba);
+        editor_toggle.bind_property("active", chooser, "show-editor", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+
+        chooser.notify["rgba"].connect(() => {
+            if (syncing) return;
+            syncing = true;
+            current_rgba = chooser.get_rgba();
+            current_rgba.alpha = 1.0f;
+            hex_entry.text = CustomPopupNotifier.format_rgba_hex(current_rgba);
+            preview_area.queue_draw();
+            syncing = false;
+        });
+
+        hex_entry.changed.connect(() => {
+            if (syncing) return;
+            string raw = hex_entry.text.strip();
+            Gdk.RGBA parsed = Gdk.RGBA();
+            if (raw.length >= 4 && raw.has_prefix("#") && parsed.parse(raw)) {
+                syncing = true;
+                parsed.alpha = 1.0f;
+                current_rgba = parsed;
+                chooser.set_rgba(parsed);
+                preview_area.queue_draw();
+                syncing = false;
+            }
+        });
+
+        chooser.color_activated.connect((rgba) => {
+            Gdk.RGBA chosen = rgba;
+            chosen.alpha = 1.0f;
+            on_picked(chosen);
+            win.close();
+        });
+        root.append(chooser);
+
+        // Bottom button row
+        var btn_row = new Box(Orientation.HORIZONTAL, 8) {
+            halign = Align.END
+        };
+        var cancel_btn = new Button.with_label("取消");
+        cancel_btn.clicked.connect(() => win.close());
+        var ok_btn = new Button.with_label("確定");
+        ok_btn.add_css_class("suggested-action");
+        ok_btn.clicked.connect(() => {
+            Gdk.RGBA chosen = chooser.get_rgba();
+            chosen.alpha = 1.0f;
+            on_picked(chosen);
+            win.close();
+        });
+        btn_row.append(cancel_btn);
+        btn_row.append(ok_btn);
+        root.append(btn_row);
+
+        var key_ctrl = new EventControllerKey();
+        key_ctrl.key_pressed.connect((keyval, keycode, state) => {
+            if (keyval == Gdk.Key.Escape) {
+                win.close();
+                return true;
+            }
+            return false;
+        });
+        ((Widget) win).add_controller(key_ctrl);
+
+        win.close_request.connect(() => {
+            if (active_color_picker_window == win) {
+                active_color_picker_window = null;
+            }
+            return false;
+        });
+
+        win.set_child(root);
+        active_color_picker_window = win;
+        win.present();
+        return win;
+    }
+
     private void sync_notif_widgets_from_model() {
         if (model == null) return;
         updating_notif_ui = true;
@@ -490,12 +887,98 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             rgba.parse("#2b303a");
         }
         rgba.alpha = 1.0f;
-        notif_bg_color_button.set_rgba(rgba);
+        notif_swatch_rgba = rgba;
+        if (notif_swatch_area != null) notif_swatch_area.queue_draw();
         notif_bg_opacity_spin.value = model.notif_bg_opacity.clamp(15, 100);
         last_notif_font_size = model.notif_font_size;
         notif_font_size_spin.value = model.notif_font_size;
         notif_font_dropdown.selected = index_for_font_family(model.notif_font_family);
+        populate_notif_monitor_dropdown(model.notif_monitor);
+        notif_position_dropdown.selected = index_for_notif_position(model.notif_position);
+        notif_monitor_dropdown.selected = index_for_notif_monitor(model.notif_monitor);
         updating_notif_ui = false;
+    }
+
+    private void update_appearance_subtitles() {
+        if (model == null) return;
+        string b_col = model.buddy_list_bg_color.strip();
+        buddy_bg_color_row.subtitle = (b_col.length > 0) ? @"自訂顏色：$b_col（文字將自動依明暗調整對比）" : "佈景主題預設";
+        string c_col = model.chatbox_bg_color.strip();
+        chatbox_bg_color_row.subtitle = (c_col.length > 0) ? @"自訂顏色：$c_col（文字將自動依明暗調整對比）" : "佈景主題預設";
+        string in_col = model.chatbox_input_bg_color.strip();
+        chatbox_input_bg_color_row.subtitle = (in_col.length > 0) ? @"自訂顏色：$in_col（文字將自動依明暗調整對比）" : "佈景主題預設";
+    }
+
+    private void sync_appearance_widgets_from_model() {
+        if (model == null) return;
+        updating_appearance_ui = true;
+        Gdk.RGBA b_rgba = Gdk.RGBA();
+        string b_col = model.buddy_list_bg_color.strip();
+        if (b_col.length == 0 || !b_rgba.parse(b_col)) {
+            b_rgba.parse("#ffffff");
+        }
+        b_rgba.alpha = 1.0f;
+        buddy_swatch_rgba = b_rgba;
+        if (buddy_swatch_area != null) buddy_swatch_area.queue_draw();
+        buddy_opacity_spin.value = model.buddy_list_opacity.clamp(20, 100);
+
+        Gdk.RGBA c_rgba = Gdk.RGBA();
+        string c_col = model.chatbox_bg_color.strip();
+        if (c_col.length == 0 || !c_rgba.parse(c_col)) {
+            c_rgba.parse("#f6f6f6");
+        }
+        c_rgba.alpha = 1.0f;
+        chatbox_swatch_rgba = c_rgba;
+        if (chatbox_swatch_area != null) chatbox_swatch_area.queue_draw();
+        chatbox_opacity_spin.value = model.chatbox_opacity.clamp(20, 100);
+
+        Gdk.RGBA in_rgba = Gdk.RGBA();
+        string in_col = model.chatbox_input_bg_color.strip();
+        if (in_col.length == 0 || !in_rgba.parse(in_col)) {
+            in_rgba.parse("#ffffff");
+        }
+        in_rgba.alpha = 1.0f;
+        chatbox_input_swatch_rgba = in_rgba;
+        if (chatbox_input_swatch_area != null) chatbox_input_swatch_area.queue_draw();
+        chatbox_input_opacity_spin.value = model.chatbox_input_opacity.clamp(20, 100);
+        chatbox_input_rows_spin.value = model.chatbox_input_rows.clamp(1, 10);
+
+        update_appearance_subtitles();
+        updating_appearance_ui = false;
+    }
+
+    private static uint index_for_custom_emoji_preview_size(int sz) {
+        uint best_idx = 1;
+        int best_diff = int.MAX;
+        for (int i = 0; i < CUSTOM_EMOJI_PREVIEW_SIZES.length; i++) {
+            int diff = (CUSTOM_EMOJI_PREVIEW_SIZES[i] - sz).abs();
+            if (diff < best_diff) {
+                best_diff = diff;
+                best_idx = (uint) i;
+            }
+        }
+        return best_idx;
+    }
+
+    private static int preview_size_for_index(uint idx) {
+        if (idx < CUSTOM_EMOJI_PREVIEW_SIZES.length) {
+            return CUSTOM_EMOJI_PREVIEW_SIZES[idx];
+        }
+        return 64;
+    }
+
+    private void sync_message_style_from_model() {
+        if (model == null) return;
+        updating_style_ui = true;
+        chatbox_message_style_dropdown.selected = (model.chatbox_message_style == "line_bubble") ? 1 : 0;
+        updating_style_ui = false;
+    }
+
+    private void sync_custom_emoji_size_from_model() {
+        if (model == null) return;
+        updating_emoji_size_ui = true;
+        custom_emoji_preview_size_dropdown.selected = index_for_custom_emoji_preview_size(model.custom_emoji_preview_size);
+        updating_emoji_size_ui = false;
     }
 
     private void update_notif_style_sensitivity() {
@@ -504,6 +987,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         notif_bg_opacity_row.sensitive = custom_on;
         notif_font_row.sensitive = custom_on;
         notif_font_size_row.sensitive = custom_on;
+        notif_position_row.sensitive = custom_on;
+        notif_monitor_row.sensitive = custom_on;
     }
 
     private void on_model_changed() {
@@ -551,6 +1036,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 model.bind_property("sound-when-focused", sound_when_focused_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("sound-buddy-online", sound_buddy_online_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("sound-attention", sound_attention_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("sound-call-ringtone", sound_call_ringtone_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("backup-enabled", backup_enabled_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("backup-interval-days", backup_interval_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("backup-retention-count", backup_retention_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
@@ -560,13 +1046,18 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 model.bind_property("cleanup-delete-files", cleanup_delete_files_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("cleanup-delete-logs", cleanup_delete_logs_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("cleanup-backup-before", cleanup_backup_before_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("chatbox-bubble-meta-font-size", chatbox_bubble_meta_font_size_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("chatbox-message-spacing", chatbox_message_spacing_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("chatbox-display-days", chatbox_display_days_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("buddy-list-opacity", buddy_opacity_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("chatbox-opacity", chatbox_opacity_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("chatbox-input-opacity", chatbox_input_opacity_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("chatbox-input-rows", chatbox_input_rows_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("ui-classic-3d", classic_3d_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL)
             };
             bound_model = model;
             model_notify_id = model.notify.connect((pspec) => {
-                if (!updating_font_ui && (pspec.name.has_suffix("-font-family") || pspec.name.has_suffix("-font-size"))) {
+                if (!updating_font_ui && pspec.name != "chatbox-bubble-meta-font-size" && (pspec.name.has_suffix("-font-family") || pspec.name.has_suffix("-font-size"))) {
                     sync_font_widgets_from_model();
                 } else if (pspec.name == "backup-dir" || pspec.name == "history-logs-dir" || pspec.name == "last-backup-time" || pspec.name == "last-cleanup-time") {
                     refresh_maintenance_labels();
@@ -577,10 +1068,20 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 } else if (pspec.name == "notif-custom-popup") {
                     update_notif_style_sensitivity();
                 } else if (!updating_notif_ui && (pspec.name == "notif-bg-color" || pspec.name == "notif-bg-opacity" ||
-                           pspec.name == "notif-font-family" || pspec.name == "notif-font-size")) {
+                           pspec.name == "notif-font-family" || pspec.name == "notif-font-size" ||
+                           pspec.name == "notif-position" || pspec.name == "notif-monitor")) {
                     sync_notif_widgets_from_model();
                 } else if (pspec.name == "custom-emoji-dir") {
                     refresh_custom_emoji_label();
+                } else if (!updating_emoji_size_ui && pspec.name == "custom-emoji-preview-size") {
+                    sync_custom_emoji_size_from_model();
+                } else if (!updating_style_ui && pspec.name == "chatbox-message-style") {
+                    sync_message_style_from_model();
+                } else if (!updating_appearance_ui && (pspec.name == "buddy-list-bg-color" || pspec.name == "buddy-list-opacity" ||
+                           pspec.name == "chatbox-bg-color" || pspec.name == "chatbox-opacity" ||
+                           pspec.name == "chatbox-input-bg-color" || pspec.name == "chatbox-input-opacity" ||
+                           pspec.name == "chatbox-input-rows")) {
+                    sync_appearance_widgets_from_model();
                 }
             });
             if (model.hotkey_manager != null) {
@@ -604,8 +1105,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             }
             sync_font_widgets_from_model();
             sync_notif_widgets_from_model();
+            sync_appearance_widgets_from_model();
             update_notif_style_sensitivity();
             refresh_custom_emoji_label();
+            sync_custom_emoji_size_from_model();
+            sync_message_style_from_model();
             refresh_maintenance_labels();
             refresh_hotkey_widgets();
             update_busy_sensitivity();
@@ -621,6 +1125,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         sound_when_focused_switch.sensitive = enabled;
         sound_buddy_online_switch.sensitive = enabled;
         sound_attention_switch.sensitive = enabled;
+        sound_call_ringtone_switch.sensitive = enabled;
     }
 
     private void update_busy_sensitivity() {
@@ -818,6 +1323,43 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 // User cancelled
             }
         });
+    }
+
+    private void on_optimize_custom_emojis_clicked() {
+        if (bound_emoji_mgr == null) return;
+        string dir_path = get_current_effective_custom_emoji_dir();
+        var dialog = new Adw.MessageDialog(
+            this.get_root() as Window,
+            "最佳化大型靜態表情圖檔",
+            @"將掃描目錄：\n$dir_path\n\n• 超過 256×256 的靜態圖（PNG／JPG／WebP）將等比例縮小至 256×256\n• GIF 動畫檔案會自動跳過，完整保留動畫\n• 修改前的原檔會自動備份到 custom_emoji_backups 資料夾"
+        );
+        dialog.add_response("cancel", "取消");
+        dialog.add_response("optimize", "開始最佳化");
+        dialog.set_response_appearance("optimize", Adw.ResponseAppearance.SUGGESTED);
+        dialog.set_default_response("optimize");
+        dialog.set_close_response("cancel");
+        dialog.response.connect((response_id) => {
+            if (response_id != "optimize") return;
+            custom_emoji_optimize_button.sensitive = false;
+            custom_emoji_optimize_button.label = "最佳化中…";
+            bound_emoji_mgr.optimize_static_images_async.begin(256, true, (obj, res) => {
+                OptimizeResult opt = bound_emoji_mgr.optimize_static_images_async.end(res);
+                custom_emoji_optimize_button.sensitive = true;
+                custom_emoji_optimize_button.label = "最佳化靜態圖…";
+                refresh_custom_emoji_label();
+                double saved_kb = opt.bytes_saved / 1024.0;
+                if (opt.optimized_count > 0) {
+                    show_toast("已最佳化 %d 張圖（節省 %.1f KB；跳過小圖 %d、GIF %d），原檔已備份".printf(
+                        opt.optimized_count, saved_kb, opt.skipped_small_count, opt.skipped_gif_count
+                    ));
+                } else {
+                    show_toast("沒有需要縮小的靜態圖（小圖 %d、GIF %d、錯誤 %d）".printf(
+                        opt.skipped_small_count, opt.skipped_gif_count, opt.error_count
+                    ));
+                }
+            });
+        });
+        dialog.present();
     }
 
     private void show_toast(string message) {

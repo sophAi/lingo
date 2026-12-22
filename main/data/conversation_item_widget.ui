@@ -2,7 +2,7 @@
 <interface>
   <requires lib="gtk" version="4.0"/>
   <object class="GtkGrid" id="main_grid">
-    <property name="column-spacing">7</property>
+    <property name="column-spacing">4</property>
     <property name="row-spacing">2</property>
     <child>
       <object class="DinoUiAvatarPicture" id="avatar_picture">
@@ -10,10 +10,10 @@
         <property name="width-request">35</property>
         <property name="valign">start</property>
         <property name="margin-top">2</property>
+        <property name="visible">False</property>
         <layout>
-          <property name="column">0</property>
+          <property name="column">4</property>
           <property name="row">0</property>
-          <property name="row-span">2</property>
         </layout>
       </object>
     </child>
@@ -26,7 +26,7 @@
           <attribute name="weight" value="PANGO_WEIGHT_BOLD"/>
         </attributes>
         <layout>
-          <property name="column">1</property>
+          <property name="column">0</property>
           <property name="row">0</property>
         </layout>
       </object>
@@ -42,7 +42,7 @@
           <class name="dim-label"/>
         </style>
         <layout>
-          <property name="column">2</property>
+          <property name="column">1</property>
           <property name="row">0</property>
         </layout>
       </object>
@@ -52,8 +52,9 @@
         <property name="opacity">0.4</property>
         <property name="pixel-size">12</property>
         <property name="margin-top">2</property>
+        <property name="visible">False</property>
         <layout>
-          <property name="column">3</property>
+          <property name="column">2</property>
           <property name="row">0</property>
         </layout>
       </object>
@@ -66,7 +67,7 @@
         <property name="halign">start</property>
         <property name="hexpand">True</property>
         <layout>
-          <property name="column">4</property>
+          <property name="column">3</property>
           <property name="row">0</property>
         </layout>
       </object>

@@ -13,19 +13,21 @@ class ChatStatePopulator : Plugins.ConversationItemPopulator, Plugins.Conversati
     private StreamInteractor? stream_interactor;
     private Conversation? current_conversation;
     private Plugins.ConversationItemCollection? item_collection;
+    private ulong received_state_id = 0;
+    private ulong message_sent_id = 0;
 
     private MetaChatStateItem? meta_item;
 
     public ChatStatePopulator(StreamInteractor stream_interactor) {
         this.stream_interactor = stream_interactor;
 
-        stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_state.connect((conversation, state) => {
+        received_state_id = stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).received_state.connect((conversation, state) => {
             if (current_conversation != null && current_conversation.equals(conversation)) {
                 update_chat_state();
             }
         });
-        stream_interactor.get_module(MessageProcessor.IDENTITY).message_sent.connect((message, conversation) => {
-            if (conversation.equals(current_conversation)) {
+        message_sent_id = stream_interactor.get_module(MessageProcessor.IDENTITY).message_sent.connect((message, conversation) => {
+            if (current_conversation != null && conversation.equals(current_conversation)) {
                 update_chat_state();
             }
         });
@@ -39,7 +41,27 @@ class ChatStatePopulator : Plugins.ConversationItemPopulator, Plugins.Conversati
         update_chat_state();
     }
 
-    public void close(Conversation conversation) { }
+    public void close(Conversation conversation) {
+        current_conversation = null;
+        item_collection = null;
+        meta_item = null;
+    }
+
+    public void cleanup() {
+        if (stream_interactor != null) {
+            if (received_state_id != 0) {
+                stream_interactor.get_module(CounterpartInteractionManager.IDENTITY).disconnect(received_state_id);
+                received_state_id = 0;
+            }
+            if (message_sent_id != 0) {
+                stream_interactor.get_module(MessageProcessor.IDENTITY).disconnect(message_sent_id);
+                message_sent_id = 0;
+            }
+        }
+        current_conversation = null;
+        item_collection = null;
+        meta_item = null;
+    }
 
     public void populate_timespan(Conversation conversation, DateTime from, DateTime to) { }
 

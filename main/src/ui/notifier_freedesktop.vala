@@ -154,7 +154,8 @@ public class Dino.Ui.FreeDesktopNotifier : NotificationProvider, Object {
 
         HashTable<string, Variant> hash_table = new HashTable<string, Variant>(null, null);
         hash_table["image-path"] = "call-start-symbolic";
-        if (Dino.Application.get_default().settings.mute_sounds) {
+        var call_settings = Dino.Application.get_default().settings;
+        if (call_settings.mute_sounds || call_settings.sound_call_ringtone) {
             hash_table["suppress-sound"] = new Variant.boolean(true);
         } else {
             hash_table["sound-name"] = new Variant.string("phone-incoming-call");

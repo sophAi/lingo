@@ -1,5 +1,6 @@
 #include <gtk/gtk.h>
 #include <glib.h>
+#include <string.h>
 
 #ifdef HAVE_X11
 #include <gdk/x11/gdkx.h>
@@ -23,6 +24,30 @@ static void send_net_wm_state_add(Display *xdisplay, Window xid, Atom state_atom
                SubstructureRedirectMask | SubstructureNotifyMask, &xev);
 }
 
+static void strip_wm_take_focus(Display *xdisplay, Window xid) {
+    Atom *protocols = NULL;
+    int count = 0;
+    if (!XGetWMProtocols(xdisplay, xid, &protocols, &count) || protocols == NULL) {
+        return;
+    }
+    Atom take_focus = XInternAtom(xdisplay, "WM_TAKE_FOCUS", False);
+    Atom *filtered = g_new(Atom, count > 0 ? count : 1);
+    int out_count = 0;
+    gboolean changed = FALSE;
+    for (int i = 0; i < count; i++) {
+        if (protocols[i] == take_focus) {
+            changed = TRUE;
+            continue;
+        }
+        filtered[out_count++] = protocols[i];
+    }
+    if (changed) {
+        XSetWMProtocols(xdisplay, xid, filtered, out_count);
+    }
+    g_free(filtered);
+    XFree(protocols);
+}
+
 void lingo_x11_configure_notification_window(GtkWindow *window) {
     if (window == NULL || !GTK_IS_NATIVE(window)) {
         return;
@@ -46,6 +71,15 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     if (xdisplay == NULL || xid == 0) {
         return;
     }
+
+    /* Bypass WM management so Compiz never focuses or redirects modal-group focus to popups */
+    XSetWindowAttributes swa;
+    memset(&swa, 0, sizeof(swa));
+    swa.override_redirect = True;
+    XChangeWindowAttributes(xdisplay, xid, CWOverrideRedirect, &swa);
+
+    /* EWMH: user time 0 tells the WM not to focus this window on map */
+    gdk_x11_surface_set_user_time(surface, 0);
 
     Atom wm_window_type = XInternAtom(xdisplay, "_NET_WM_WINDOW_TYPE", False);
     Atom wm_type_notif = XInternAtom(xdisplay, "_NET_WM_WINDOW_TYPE_NOTIFICATION", False);
@@ -65,6 +99,13 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     send_net_wm_state_add(xdisplay, xid, wm_state, state_above, state_sticky);
     send_net_wm_state_add(xdisplay, xid, wm_state, state_skip_taskbar, state_skip_pager);
 
+    /* Strip WM_TAKE_FOCUS so combined with InputHint=False this is ICCCM "No Input" */
+    strip_wm_take_focus(xdisplay, xid);
+
+    /* Detach from Lingo's client leader / window group so Compiz modal grouping never redirects focus */
+    Atom wm_client_leader = XInternAtom(xdisplay, "WM_CLIENT_LEADER", False);
+    XDeleteProperty(xdisplay, xid, wm_client_leader);
+
     XWMHints hints;
     memset(&hints, 0, sizeof(hints));
     hints.flags = InputHint;
@@ -75,7 +116,67 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
-void lingo_x11_position_notification_window(GtkWindow *window, int logical_width, int logical_height, int margin) {
+static GdkMonitor *resolve_target_monitor(GdkDisplay *display, Display *xdisplay, GdkSurface *surface, const char *monitor_pref, gboolean *out_unref) {
+    *out_unref = FALSE;
+    GListModel *monitors = gdk_display_get_monitors(display);
+    guint n_mons = monitors != NULL ? g_list_model_get_n_items(monitors) : 0;
+
+    if (monitor_pref != NULL && g_strcmp0(monitor_pref, "cursor") == 0 && n_mons > 0) {
+        Window root_ret = None, child_ret = None;
+        int root_x = 0, root_y = 0, win_x = 0, win_y = 0;
+        unsigned int mask = 0;
+        if (XQueryPointer(xdisplay, DefaultRootWindow(xdisplay), &root_ret, &child_ret,
+                          &root_x, &root_y, &win_x, &win_y, &mask)) {
+            for (guint i = 0; i < n_mons; i++) {
+                GdkMonitor *m = GDK_MONITOR(g_list_model_get_item(monitors, i));
+                if (m == NULL) continue;
+                GdkRectangle geom = {0, 0, 0, 0};
+                gdk_monitor_get_geometry(m, &geom);
+                int mscale = gdk_monitor_get_scale_factor(m);
+                if (mscale < 1) mscale = 1;
+                int x0 = geom.x * mscale;
+                int y0 = geom.y * mscale;
+                int x1 = x0 + geom.width * mscale;
+                int y1 = y0 + geom.height * mscale;
+                if (root_x >= x0 && root_x < x1 && root_y >= y0 && root_y < y1) {
+                    *out_unref = TRUE;
+                    return m;
+                }
+                g_object_unref(m);
+            }
+        }
+    } else if (monitor_pref != NULL && monitor_pref[0] != '\0' && n_mons > 0) {
+        for (guint i = 0; i < n_mons; i++) {
+            GdkMonitor *m = GDK_MONITOR(g_list_model_get_item(monitors, i));
+            if (m == NULL) continue;
+            const char *conn = gdk_monitor_get_connector(m);
+            if (conn != NULL && g_strcmp0(conn, monitor_pref) == 0) {
+                *out_unref = TRUE;
+                return m;
+            }
+            g_object_unref(m);
+        }
+    }
+
+    if (n_mons > 0) {
+        GdkMonitor *primary = GDK_MONITOR(g_list_model_get_item(monitors, 0));
+        if (primary != NULL) {
+            *out_unref = TRUE;
+            return primary;
+        }
+    }
+
+    return gdk_display_get_monitor_at_surface(display, surface);
+}
+
+void lingo_x11_position_notification_window(
+    GtkWindow *window,
+    int logical_width,
+    int logical_height,
+    int margin,
+    const char *position,
+    const char *monitor_pref
+) {
     if (window == NULL || !GTK_IS_NATIVE(window)) {
         return;
     }
@@ -99,15 +200,8 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
         return;
     }
 
-    GdkMonitor *monitor = gdk_display_get_monitor_at_surface(display, surface);
     gboolean unref_monitor = FALSE;
-    if (monitor == NULL) {
-        GListModel *monitors = gdk_display_get_monitors(display);
-        if (monitors != NULL && g_list_model_get_n_items(monitors) > 0) {
-            monitor = GDK_MONITOR(g_list_model_get_item(monitors, 0));
-            unref_monitor = (monitor != NULL);
-        }
-    }
+    GdkMonitor *monitor = resolve_target_monitor(display, xdisplay, surface, monitor_pref, &unref_monitor);
     if (monitor == NULL) {
         return;
     }
@@ -126,15 +220,50 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
         return;
     }
 
+    const char *pos = (position != NULL && position[0] != '\0') ? position : "bottom-right";
     int x = workarea.x + workarea.width - logical_width - margin;
     int y = workarea.y + workarea.height - logical_height - margin;
+
+    if (g_strcmp0(pos, "top-left") == 0) {
+        x = workarea.x + margin;
+        y = workarea.y + margin;
+    } else if (g_strcmp0(pos, "top-center") == 0) {
+        x = workarea.x + (workarea.width - logical_width) / 2;
+        y = workarea.y + margin;
+    } else if (g_strcmp0(pos, "top-right") == 0) {
+        x = workarea.x + workarea.width - logical_width - margin;
+        y = workarea.y + margin;
+    } else if (g_strcmp0(pos, "bottom-left") == 0) {
+        x = workarea.x + margin;
+        y = workarea.y + workarea.height - logical_height - margin;
+    } else if (g_strcmp0(pos, "bottom-center") == 0) {
+        x = workarea.x + (workarea.width - logical_width) / 2;
+        y = workarea.y + workarea.height - logical_height - margin;
+    }
+
+    int max_x = workarea.x + MAX(0, workarea.width - logical_width);
+    int max_y = workarea.y + MAX(0, workarea.height - logical_height);
     if (x < workarea.x) x = workarea.x;
+    if (x > max_x) x = max_x;
     if (y < workarea.y) y = workarea.y;
+    if (y > max_y) y = max_y;
 
     int scale = gdk_surface_get_scale_factor(surface);
     if (scale < 1) scale = 1;
 
+    XSizeHints *sh = XAllocSizeHints();
+    if (sh != NULL) {
+        long supplied = 0;
+        XGetWMNormalHints(xdisplay, xid, sh, &supplied);
+        sh->flags |= USPosition | PPosition;
+        sh->x = x * scale;
+        sh->y = y * scale;
+        XSetWMNormalHints(xdisplay, xid, sh);
+        XFree(sh);
+    }
+
     XMoveWindow(xdisplay, xid, x * scale, y * scale);
+    XRaiseWindow(xdisplay, xid);
     XFlush(xdisplay);
 G_GNUC_END_IGNORE_DEPRECATIONS
 }
@@ -145,11 +274,20 @@ void lingo_x11_configure_notification_window(GtkWindow *window) {
     (void) window;
 }
 
-void lingo_x11_position_notification_window(GtkWindow *window, int logical_width, int logical_height, int margin) {
+void lingo_x11_position_notification_window(
+    GtkWindow *window,
+    int logical_width,
+    int logical_height,
+    int margin,
+    const char *position,
+    const char *monitor_pref
+) {
     (void) window;
     (void) logical_width;
     (void) logical_height;
     (void) margin;
+    (void) position;
+    (void) monitor_pref;
 }
 
 #endif

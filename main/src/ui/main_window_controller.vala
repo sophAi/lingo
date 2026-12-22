@@ -9,35 +9,36 @@ namespace Dino.Ui {
 public class MainWindowController : Object {
 
     private StreamInteractor stream_interactor;
-    private Conversation? conversation;
+    public Conversation? conversation { get; private set; }
     private Application app;
     private Database db;
     private MainWindow window;
+    private bool cleaned_up = false;
 
-    private ConversationViewController conversation_view_controller;
+    public ConversationViewController conversation_view_controller { get; private set; }
+
+    private ulong conversation_deactivated_id = 0;
+    private ulong account_removed_id = 0;
+    private ulong account_added_id = 0;
+    private ulong conversation_activated_id = 0;
 
     public MainWindowController(Application application, StreamInteractor stream_interactor, Database db) {
         this.app = application;
         this.stream_interactor = stream_interactor;
         this.db = db;
 
-        stream_interactor.get_module(ConversationManager.IDENTITY).conversation_deactivated.connect(check_unset_conversation);
-        stream_interactor.account_removed.connect(check_unset_conversation);
-
-        SimpleAction jump_to_conversatio_message_action = new SimpleAction("jump-to-conversation-message", new VariantType.tuple(new VariantType[]{VariantType.INT32, VariantType.INT32}));
-        jump_to_conversatio_message_action.activate.connect((variant) => {
-            int conversation_id = variant.get_child_value(0).get_int32();
-            Conversation? conversation = stream_interactor.get_module(ConversationManager.IDENTITY).get_conversation_by_id(conversation_id);
-            if (conversation == null || !this.conversation.equals(conversation)) return;
-
-            int item_id = variant.get_child_value(1).get_int32();
-            ContentItem? content_item = stream_interactor.get_module(ContentItemStore.IDENTITY).get_item_by_id(conversation, item_id);
-
-            select_conversation(conversation, false, false);
-            window.conversation_view.conversation_frame.initialize_around_message(conversation, content_item);
+        conversation_deactivated_id = stream_interactor.get_module(ConversationManager.IDENTITY).conversation_deactivated.connect((deactivated_conv) => {
+            if (this.conversation != null && this.conversation.equals(deactivated_conv)) {
+                app.close_conversation_window(deactivated_conv, true);
+            }
         });
-        app.add_action(jump_to_conversatio_message_action);
-
+        account_removed_id = stream_interactor.account_removed.connect((account) => {
+            if (this.conversation != null && this.conversation.account.equals(account)) {
+                app.close_conversation_window(this.conversation, true);
+            } else {
+                update_stack_state();
+            }
+        });
     }
 
     public void set_window(MainWindow window) {
@@ -57,8 +58,11 @@ public class MainWindowController : Object {
             }
         });
         window.global_search.selected_item.connect((item) => {
-            select_conversation(item.conversation, false, false);
-            window.conversation_view.conversation_frame.initialize_around_message(item.conversation, item);
+            if (this.conversation != null && item.conversation.equals(this.conversation)) {
+                window.conversation_view.conversation_frame.initialize_around_message(item.conversation, item);
+            } else {
+                app.jump_to_conversation_message(item.conversation, item);
+            }
             if (window.search_flap.folded) {
                 close_search();
             }
@@ -70,26 +74,6 @@ public class MainWindowController : Object {
             dialog.present();
         });
         window.accounts_placeholder.primary_button.clicked.connect(() => { app.activate_action("preferences", null); });
-        window.conversation_selector.conversation_selected.connect((conversation) => select_conversation(conversation));
-
-//        ConversationListModel list_model = new ConversationListModel(stream_interactor);
-//        list_model.closed_conversation.connect((conversation) => {
-//            print(@"closed $(conversation.counterpart.bare_jid)\n");
-//            stream_interactor.get_module(ConversationManager.IDENTITY).close_conversation(conversation);
-//        });
-//        SingleSelection selection_model = new SingleSelection(list_model) { autoselect=false };
-//        selection_model.notify["selected-item"].connect(() => {
-//            ConversationViewModel view_model = (ConversationViewModel) selection_model.selected_item;
-//            if (view_model.conversation.equals(conversation)) return;
-//            print(@"selected conversation $(view_model.conversation.counterpart)\n");
-//            select_conversation(view_model.conversation);
-//        });
-//        window.conversation_list_view.set_model(selection_model);
-//        print(list_model.get_n_items().to_string() + " " + selection_model.get_n_items().to_string() + "<<");
-//        print(selection_model.get_selected().to_string() + "<<");
-//        window.conversation_list_view.realize.connect(() => {
-//            selection_model.set_selected(0);
-//        });
 
         Widget window_widget = ((Widget) window);
 
@@ -105,52 +89,80 @@ public class MainWindowController : Object {
         EventControllerFocus focus_event_controller = new EventControllerFocus();
         window_widget.add_controller(focus_event_controller);
         focus_event_controller.enter.connect(() => {
-            stream_interactor.get_module(ChatInteraction.IDENTITY).on_window_focus_in(conversation);
+            if (!cleaned_up && conversation != null) {
+                stream_interactor.get_module(ChatInteraction.IDENTITY).on_window_focus_in(conversation);
+            }
         });
         focus_event_controller.leave.connect(() => {
-            stream_interactor.get_module(ChatInteraction.IDENTITY).on_window_focus_out(conversation);
+            if (!cleaned_up && conversation != null) {
+                stream_interactor.get_module(ChatInteraction.IDENTITY).on_window_focus_out(conversation);
+            }
         });
 
-        window.conversation_selected.connect(conversation => select_conversation(conversation));
-
-        stream_interactor.account_added.connect((account) => { update_stack_state(true); });
-        stream_interactor.account_removed.connect((account) => { update_stack_state(); });
-        stream_interactor.get_module(ConversationManager.IDENTITY).conversation_activated.connect(() => update_stack_state());
-        stream_interactor.get_module(ConversationManager.IDENTITY).conversation_deactivated.connect(() => update_stack_state());
+        account_added_id = stream_interactor.account_added.connect((account) => { update_stack_state(true); });
+        conversation_activated_id = stream_interactor.get_module(ConversationManager.IDENTITY).conversation_activated.connect(() => update_stack_state());
         update_stack_state();
     }
 
     public void select_conversation(Conversation? conversation, bool do_reset_search = true, bool default_initialize_conversation = true) {
         this.conversation = conversation;
+        window.bound_conversation = conversation;
 
         conversation_view_controller.select_conversation(conversation, default_initialize_conversation);
 
         stream_interactor.get_module(ChatInteraction.IDENTITY).on_conversation_selected(conversation);
         conversation.active = true; // only for conversation_selected
-        window.conversation_selector.on_conversation_selected(conversation); // In case selection was not via ConversationSelector
-        window.set_active_tab(conversation);
+        window.set_stack_state(MainWindow.StackState.CONVERSATION);
 
         if (do_reset_search) {
             reset_search_entry();
         }
     }
 
-    private void check_unset_conversation() {
-        if (stream_interactor.get_module(ConversationManager.IDENTITY).get_active_conversations().size == 0) {
-            unset_conversation();
-        }
+    public void jump_to_message(ContentItem content_item) {
+        if (conversation == null || cleaned_up) return;
+        window.conversation_view.conversation_frame.initialize_around_message(conversation, content_item);
     }
 
-    private void unset_conversation() {
-        this.conversation = null;
+    public void quote_content_item(int content_item_id) {
+        if (conversation == null || cleaned_up) return;
+        conversation_view_controller.quote_content_item(content_item_id);
+    }
 
-        conversation_view_controller.unset_conversation();
-        window.set_active_tab(null);
-        window.hide();
+    public void notify_received_attention(Conversation conv, string? body) {
+        if (cleaned_up) return;
+        conversation_view_controller.notify_received_attention(conv, body);
+    }
 
-        foreach(Plugins.ConversationTitlebarEntry e in this.app.plugin_registry.conversation_titlebar_entries) {
-            e.unset_conversation();
+    public void cleanup() {
+        if (cleaned_up) return;
+        cleaned_up = true;
+
+        if (stream_interactor != null) {
+            if (conversation_deactivated_id != 0) {
+                stream_interactor.get_module(ConversationManager.IDENTITY).disconnect(conversation_deactivated_id);
+                conversation_deactivated_id = 0;
+            }
+            if (account_removed_id != 0) {
+                stream_interactor.disconnect(account_removed_id);
+                account_removed_id = 0;
+            }
+            if (account_added_id != 0) {
+                stream_interactor.disconnect(account_added_id);
+                account_added_id = 0;
+            }
+            if (conversation_activated_id != 0) {
+                stream_interactor.get_module(ConversationManager.IDENTITY).disconnect(conversation_activated_id);
+                conversation_activated_id = 0;
+            }
+            if (this.conversation != null) {
+                stream_interactor.get_module(ChatInteraction.IDENTITY).on_window_focus_out(this.conversation);
+            }
         }
+        if (conversation_view_controller != null) {
+            conversation_view_controller.cleanup();
+        }
+        this.conversation = null;
     }
 
     private void update_stack_state(bool know_exists = false) {

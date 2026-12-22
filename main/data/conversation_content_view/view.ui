@@ -45,7 +45,7 @@
                                             <object class="GtkOverlay">
                                                 <child>
                                                     <object class="DinoUiSizeRequestBox" id="main">
-                                                        <property name="margin-bottom">15</property>
+                                                        <property name="margin-bottom">6</property>
                                                         <property name="orientation">vertical</property>
                                                         <property name="size-request-mode">height-for-width</property>
                                                     </object>

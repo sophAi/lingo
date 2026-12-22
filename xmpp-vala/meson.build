@@ -133,6 +133,7 @@ sources = files(
     'src/module/xep/0449_stickers.vala',
     'src/module/xep/0461_replies.vala',
     'src/module/xep/0482_call_invites.vala',
+    'src/module/xep/lingo_sticker_ref.vala',
     'src/module/xep/pixbuf_storage.vala',
     'src/util.vala',
 )

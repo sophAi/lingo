@@ -55,6 +55,10 @@ public class Dino.StatelessFileSharing : StreamInteractionModule, Object {
             if (file_transfer.file_name != null && !file_transfer.file_name.has_prefix("sticker_")) {
                 file_transfer.file_name = "sticker_" + file_transfer.file_name;
             }
+            StickerSyncManager? sticker_sync = stream_interactor.get_module(StickerSyncManager.IDENTITY);
+            if (sticker_sync != null) {
+                sticker_sync.try_fulfill_file_transfer_locally(file_transfer, sticker_pack, file_transfer.file_name);
+            }
         }
         file_transfer.info = message.id.to_string();
         if (sources != null) {

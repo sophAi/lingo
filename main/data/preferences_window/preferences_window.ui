@@ -5,7 +5,8 @@
   <template class="DinoUiPreferencesWindow">
     <property name="default-width">700</property>
     <property name="default-height">550</property>
-    <property name="modal">True</property>
+    <property name="modal">False</property>
+    <property name="search-enabled">False</property>
     <child>
       <object class="DinoUiPreferencesWindowAccounts" id="accounts_page">
         <property name="title" translatable="yes">Accounts</property>

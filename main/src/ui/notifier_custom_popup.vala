@@ -7,7 +7,7 @@ using Xmpp;
 internal extern static void lingo_x11_configure_notification_window(Gtk.Window window);
 
 [CCode (cname = "lingo_x11_position_notification_window")]
-internal extern static void lingo_x11_position_notification_window(Gtk.Window window, int logical_width, int logical_height, int margin);
+internal extern static void lingo_x11_position_notification_window(Gtk.Window window, int logical_width, int logical_height, int margin, string position, string monitor_pref);
 
 public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
 
@@ -79,6 +79,8 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
             schedule_reposition();
         } else if (name == "notif-max-count") {
             enforce_max_count();
+            schedule_reposition();
+        } else if (name == "notif-position" || name == "notif-monitor") {
             schedule_reposition();
         } else if (name == "notif-custom-popup") {
             if (settings != null && !settings.notif_custom_popup) {
@@ -312,7 +314,7 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
 
     private void schedule_reposition() {
         if (reposition_idle_id != 0) return;
-        reposition_idle_id = Idle.add(() => {
+        reposition_idle_id = Idle.add_full(Priority.DEFAULT, () => {
             reposition_idle_id = 0;
             if (popup_window == null || cards_box == null || !popup_window.visible) {
                 return Source.REMOVE;
@@ -326,7 +328,9 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
             int h = int.max(64, nat_h + 12);
 
             popup_window.set_default_size(w, h);
-            lingo_x11_position_notification_window(popup_window, w, h, 16);
+            string pos = settings != null ? settings.notif_position : "bottom-right";
+            string mon = settings != null ? settings.notif_monitor : "";
+            lingo_x11_position_notification_window(popup_window, w, h, 16, pos, mon);
             return Source.REMOVE;
         });
     }
@@ -522,6 +526,9 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
         }
 
         // Never call present(): keep popup strictly non-focus-stealing
+        if (popup_window.get_realized()) {
+            lingo_x11_configure_notification_window(popup_window);
+        }
         popup_window.set_visible(true);
         schedule_reposition();
     }
@@ -835,14 +842,28 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
         }
     }
 
+    public static string describe_position(string pos) {
+        switch (pos.strip().down()) {
+            case "top-left": return "左上角";
+            case "top-center": return "上方置中";
+            case "top-right": return "右上角";
+            case "bottom-left": return "左下角";
+            case "bottom-center": return "下方置中";
+            case "bottom-right":
+            default:
+                return "右下角";
+        }
+    }
+
     public void show_preview_notification() {
         preview_counter++;
         string bg = settings != null ? settings.notif_bg_color : "#2b303a";
         int opacity = settings != null ? settings.notif_bg_opacity : 90;
         int max_count = settings != null ? settings.notif_max_count : 3;
         int duration = settings != null ? settings.notif_duration_sec : 6;
+        string pos_label = describe_position(settings != null ? settings.notif_position : "bottom-right");
         string title = "Lingo 通知快顯預覽 #%d".printf(preview_counter);
-        string body = "背景 %s / 不透明度 %d%% / 最多 %d 筆 / %d 秒後關閉".printf(bg, opacity, max_count, duration);
+        string body = "位置 %s / 背景 %s / 不透明度 %d%% / 最多 %d 筆 / %d 秒後關閉".printf(pos_label, bg, opacity, max_count, duration);
 
         if (use_custom_popup()) {
             var icon = new Gtk.Image.from_icon_name(Application.get_app_icon_name()) {

@@ -60,6 +60,7 @@ public interface Application : GLib.Application {
         FallbackBody.start(stream_interactor, db);
         ContactModels.start(stream_interactor);
         StatelessFileSharing.start(stream_interactor, db);
+        StickerSyncManager.start(stream_interactor, db, settings);
         MaintenanceManager.start(stream_interactor, db, settings);
 
         create_actions();

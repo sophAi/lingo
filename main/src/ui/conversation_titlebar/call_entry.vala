@@ -13,7 +13,11 @@ namespace Dino.Ui {
         private MenuButton button = new MenuButton() { tooltip_text=_("Start call") };
 
         private StreamInteractor stream_interactor;
-        private Conversation conversation;
+        private Conversation? conversation;
+        private ulong call_incoming_id = 0;
+        private ulong call_terminated_id = 0;
+        private ulong show_received_id = 0;
+        private ulong connection_state_changed_id = 0;
 
         public CallTitlebarEntry(StreamInteractor stream_interactor) {
             this.stream_interactor = stream_interactor;
@@ -45,20 +49,20 @@ namespace Dino.Ui {
             action_group.insert(video_call_action);
             button.insert_action_group("call", action_group);
 
-            stream_interactor.get_module(Calls.IDENTITY).call_incoming.connect((call, state,conversation) => {
+            call_incoming_id = stream_interactor.get_module(Calls.IDENTITY).call_incoming.connect((call, state,conversation) => {
                 update_button_state();
             });
 
-            stream_interactor.get_module(Calls.IDENTITY).call_terminated.connect((call) => {
+            call_terminated_id = stream_interactor.get_module(Calls.IDENTITY).call_terminated.connect((call) => {
                 update_button_state();
             });
-            stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect((jid, account) => {
+            show_received_id = stream_interactor.get_module(PresenceManager.IDENTITY).show_received.connect((jid, account) => {
                 if (this.conversation == null) return;
                 if (this.conversation.counterpart.equals_bare(jid) && this.conversation.account.equals(account)) {
                     update_visibility.begin();
                 }
             });
-            stream_interactor.connection_manager.connection_state_changed.connect((account, state) => {
+            connection_state_changed_id = stream_interactor.connection_manager.connection_state_changed.connect((account, state) => {
                 update_visibility.begin();
             });
         }
@@ -96,7 +100,32 @@ namespace Dino.Ui {
             button.visible = can_do_calls;
         }
 
-        public new void unset_conversation() { }
+        public new void unset_conversation() {
+            this.conversation = null;
+            button.visible = false;
+        }
+
+        public void cleanup() {
+            if (stream_interactor != null) {
+                if (call_incoming_id != 0) {
+                    stream_interactor.get_module(Calls.IDENTITY).disconnect(call_incoming_id);
+                    call_incoming_id = 0;
+                }
+                if (call_terminated_id != 0) {
+                    stream_interactor.get_module(Calls.IDENTITY).disconnect(call_terminated_id);
+                    call_terminated_id = 0;
+                }
+                if (show_received_id != 0) {
+                    stream_interactor.get_module(PresenceManager.IDENTITY).disconnect(show_received_id);
+                    show_received_id = 0;
+                }
+                if (connection_state_changed_id != 0) {
+                    stream_interactor.connection_manager.disconnect(connection_state_changed_id);
+                    connection_state_changed_id = 0;
+                }
+            }
+            this.conversation = null;
+        }
 
         public Object? get_widget(Plugins.WidgetType type) {
             if (type != Plugins.WidgetType.GTK4) return null;

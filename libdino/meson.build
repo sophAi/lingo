@@ -74,6 +74,7 @@ sources = files(
     'src/service/search_processor.vala',
     'src/service/sfs_metadata.vala',
     'src/service/stateless_file_sharing.vala',
+    'src/service/sticker_sync.vala',
     'src/service/stream_interactor.vala',
     'src/service/util.vala',
     'src/util/display_name.vala',

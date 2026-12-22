@@ -11,11 +11,15 @@ public class RosterManager : StreamInteractionModule, Object {
 
     public signal void removed_roster_item(Account account, Jid jid, Roster.Item roster_item);
     public signal void updated_roster_item(Account account, Jid jid, Roster.Item roster_item);
+    public signal void local_alias_changed(Account account, Jid jid, string? alias);
     public signal void mutual_subscription(Account account, Jid jid);
+
+    private const string LOCAL_ALIAS_PREFIX = "local-alias:";
 
     private StreamInteractor stream_interactor;
     private Database db;
     private Gee.Map<Account, RosterStoreImpl> roster_stores = new HashMap<Account, RosterStoreImpl>(Account.hash_func, Account.equals_func);
+    private HashMap<string, string> local_aliases = new HashMap<string, string>();
 
     public static void start(StreamInteractor stream_interactor, Database db) {
         RosterManager m = new RosterManager(stream_interactor, db);
@@ -25,11 +29,63 @@ public class RosterManager : StreamInteractionModule, Object {
     public RosterManager(StreamInteractor stream_interactor, Database db) {
         this.stream_interactor = stream_interactor;
         this.db = db;
+        preload_local_aliases();
         stream_interactor.account_added.connect(on_account_added);
         stream_interactor.module_manager.initialize_account_modules.connect((account, modules) => {
             if (!roster_stores.has_key(account)) roster_stores[account] = new RosterStoreImpl(account, db);
             modules.add(new Roster.VersioningModule(roster_stores[account]));
         });
+    }
+
+    private void preload_local_aliases() {
+        local_aliases.clear();
+        foreach (Qlite.Row row in db.account_settings.select().with(db.account_settings.key, "LIKE", LOCAL_ALIAS_PREFIX + "%")) {
+            string? k = row[db.account_settings.key];
+            string? v = row[db.account_settings.value];
+            int acc_id = row[db.account_settings.account_id];
+            if (k == null || !k.has_prefix(LOCAL_ALIAS_PREFIX) || v == null) continue;
+            string clean = v.strip();
+            if (clean.length == 0) continue;
+            string bare = k.substring(LOCAL_ALIAS_PREFIX.length);
+            local_aliases[@"$acc_id|$bare"] = clean;
+        }
+    }
+
+    public string? get_local_alias(Account account, Jid jid) {
+        string cache_key = @"$(account.id)|$(jid.bare_jid)";
+        if (local_aliases.has_key(cache_key)) {
+            string val = local_aliases[cache_key];
+            return val.length > 0 ? val : null;
+        }
+        return null;
+    }
+
+    public void set_local_alias(Account account, Jid jid, string? alias) {
+        Jid bare_jid = jid.bare_jid;
+        string bare = bare_jid.to_string();
+        string db_key = LOCAL_ALIAS_PREFIX + bare;
+        string cache_key = @"$(account.id)|$bare";
+        string clean = (alias ?? "").strip();
+
+        if (clean.length == 0) {
+            db.account_settings.delete()
+                .with(db.account_settings.account_id, "=", account.id)
+                .with(db.account_settings.key, "=", db_key)
+                .perform();
+            local_aliases.unset(cache_key);
+            local_alias_changed(account, bare_jid, null);
+        } else {
+            db.account_settings.upsert()
+                .value(db.account_settings.account_id, account.id, true)
+                .value(db.account_settings.key, db_key, true)
+                .value(db.account_settings.value, clean)
+                .perform();
+            local_aliases[cache_key] = clean;
+            local_alias_changed(account, bare_jid, clean);
+        }
+
+        Roster.Item item = get_roster_item(account, bare_jid) ?? new Roster.Item() { jid = bare_jid };
+        updated_roster_item(account, bare_jid, item);
     }
 
     public Collection<Roster.Item> get_roster(Account account) {

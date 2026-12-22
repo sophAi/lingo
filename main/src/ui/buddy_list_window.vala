@@ -140,10 +140,6 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         buddies_page.append(new Separator(Orientation.HORIZONTAL));
         var status_box = new Box(Orientation.VERTICAL, 6);
         status_box.add_css_class("lingo-status-box");
-        status_box.margin_top = 8;
-        status_box.margin_bottom = 8;
-        status_box.margin_start = 8;
-        status_box.margin_end = 8;
 
         var top_status_row = new Box(Orientation.HORIZONTAL, 8);
         var statuses = new StringList({
@@ -576,6 +572,13 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         });
         box.append(chat_btn);
 
+        var alias_btn = new Button.with_label("修改好友暱稱…") { has_frame = false };
+        alias_btn.clicked.connect(() => {
+            pop.popdown();
+            prompt_edit_buddy_alias(this, stream_interactor, account, bare_jid);
+        });
+        box.append(alias_btn);
+
         var change_btn = new Button.with_label("更改好友頭像…") { has_frame = false };
         change_btn.clicked.connect(() => {
             pop.popdown();
@@ -626,6 +629,51 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         pop.popup();
     }
 
+    public static void prompt_edit_buddy_alias(Window? parent, StreamInteractor stream_interactor, Account account, Jid bare_jid) {
+        RosterManager rm = stream_interactor.get_module(RosterManager.IDENTITY);
+        string? current_alias = rm.get_local_alias(account, bare_jid);
+        Xmpp.Roster.Item? roster_item = rm.get_roster_item(account, bare_jid);
+        string fallback_name = (roster_item != null && roster_item.name != null && roster_item.name.strip().length > 0)
+            ? roster_item.name.strip()
+            : bare_jid.to_string();
+
+        var dialog = new Adw.MessageDialog(
+            parent,
+            "修改好友暱稱",
+            @"僅在本機生效，不會同步至 XMPP 伺服器（$(bare_jid.to_string())）。"
+        );
+
+        var entry = new Entry() {
+            text = current_alias ?? "",
+            placeholder_text = fallback_name,
+            activates_default = true
+        };
+        entry.margin_top = 6;
+        dialog.set_extra_child(entry);
+
+        dialog.add_response("cancel", "取消");
+        dialog.add_response("clear", "恢復預設");
+        dialog.add_response("save", "儲存");
+        dialog.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED);
+        dialog.set_default_response("save");
+        dialog.set_close_response("cancel");
+
+        entry.activate.connect(() => {
+            dialog.response("save");
+            dialog.close();
+        });
+
+        dialog.response.connect((resp) => {
+            if (resp == "save") {
+                rm.set_local_alias(account, bare_jid, entry.text.strip());
+            } else if (resp == "clear") {
+                rm.set_local_alias(account, bare_jid, null);
+            }
+        });
+        dialog.present();
+        entry.grab_focus();
+    }
+
     private void prompt_remove_buddy(Account account, Jid bare_jid) {
         string? real_name = Dino.get_real_display_name(stream_interactor, account, bare_jid);
         string peer_name = real_name ?? bare_jid.to_string();
@@ -651,6 +699,7 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         dialog.response.connect((resp) => {
             if (resp != "confirm") return;
 
+            stream_interactor.get_module(RosterManager.IDENTITY).set_local_alias(account, bare_jid, null);
             stream_interactor.get_module(RosterManager.IDENTITY).remove_jid(account, bare_jid);
             stream_interactor.get_module(PresenceManager.IDENTITY).cancel_subscription(account, bare_jid);
 

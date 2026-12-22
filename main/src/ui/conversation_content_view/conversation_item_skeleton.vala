@@ -36,12 +36,61 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
 
     private uint time_update_timeout = 0;
     private ulong updated_roster_handler_id = 0;
+    private ulong item_encryption_handler_id = 0;
+    private ulong item_mark_handler_id = 0;
+    private Binding? item_mark_binding = null;
+    private bool header_initialized = false;
+    private bool is_disposed = false;
+
+    private bool bubble_mode = false;
+    private Box? bubble_outer_box = null;
+    private Box? bubble_hbox = null;
+    private Box? bubble_content_box = null;
+    private Box? bubble_meta_box = null;
+    private Label? bubble_sender_label = null;
+    private Label? bubble_read_label = null;
+    private Label? bubble_time_label = null;
+
+    private static bool is_bubble_mode_active() {
+        Dino.Application? app = Dino.Application.get_default();
+        return app != null && app.settings != null && app.settings.chatbox_message_style == "line_bubble";
+    }
+
+    private bool is_own_item() {
+        if (item is MessageMetaItem) {
+            MessageItem? mi = content_meta_item != null ? (content_meta_item.content_item as MessageItem) : null;
+            if (mi != null && mi.message != null) {
+                return mi.message.direction == Message.DIRECTION_SENT;
+            }
+        } else if (item is FileMetaItem) {
+            FileMetaItem fm = (FileMetaItem) item;
+            if (fm.file_transfer != null) {
+                return fm.file_transfer.direction == FileTransfer.DIRECTION_SENT;
+            }
+        } else if (content_meta_item != null && content_meta_item.content_item is CallItem) {
+            CallItem ci = (CallItem) content_meta_item.content_item;
+            if (ci.call != null) {
+                return ci.call.direction == Call.DIRECTION_OUTGOING;
+            }
+        }
+        return item.jid != null && conversation != null && conversation.account != null && item.jid.equals_bare(conversation.account.bare_jid);
+    }
+
+    private bool is_media_only_bubble() {
+        return (item is FileMetaItem) && ((FileMetaItem) item).is_image_transfer();
+    }
+
+    private string format_bubble_time() {
+        if (item.time == null) return "";
+        return format_time(item.time.to_local(), "%H:%M", "%l:%M %p");
+    }
 
     public ConversationItemSkeleton(StreamInteractor stream_interactor, Conversation conversation, Plugins.MetaConversationItem item) {
         this.stream_interactor = stream_interactor;
         this.conversation = conversation;
         this.item = item;
         this.content_meta_item = item as ContentMetaItem;
+        this.bubble_mode = is_bubble_mode_active() && !(item is MetaDateItem);
 
         item.bind_property("in-edit-mode", this, "item-in-edit-mode");
         this.notify["item-in-edit-mode"].connect(update_edit_mode);
@@ -55,13 +104,88 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         encryption_image = (Image) builder.get_object("encrypted_image");
         received_image = (Image) builder.get_object("marked_image");
 
+        if (bubble_mode) {
+            bool own = is_own_item();
+            bubble_outer_box = new Box(Orientation.VERTICAL, 2) {
+                hexpand = true,
+                halign = Align.FILL
+            };
+            bubble_hbox = new Box(Orientation.HORIZONTAL, 6) {
+                hexpand = true,
+                halign = own ? Align.END : Align.START
+            };
+            bubble_content_box = new Box(Orientation.VERTICAL, 4) {
+                valign = Align.END
+            };
+            bubble_content_box.add_css_class("lingo-bubble-container");
+            if (is_media_only_bubble()) {
+                bubble_content_box.add_css_class("lingo-bubble-media");
+            } else if (own) {
+                bubble_content_box.add_css_class("lingo-bubble-sent");
+            } else {
+                bubble_content_box.add_css_class("lingo-bubble-received");
+            }
+
+            bubble_meta_box = new Box(Orientation.VERTICAL, 0) {
+                valign = Align.END
+            };
+            bubble_meta_box.add_css_class("lingo-bubble-meta");
+
+            if (conversation.type_ == Conversation.Type.GROUPCHAT && !own) {
+                bubble_sender_label = new Label(Util.get_participant_display_name(stream_interactor, conversation, item.jid, true)) {
+                    xalign = 0,
+                    halign = Align.START,
+                    ellipsize = Pango.EllipsizeMode.END,
+                    max_width_chars = 28
+                };
+                bubble_sender_label.add_css_class("lingo-bubble-sender");
+                bubble_outer_box.append(bubble_sender_label);
+            }
+
+            if (own) {
+                bubble_read_label = new Label("已讀") {
+                    xalign = 1,
+                    halign = Align.END,
+                    visible = false
+                };
+                bubble_read_label.add_css_class("lingo-bubble-read");
+                bubble_time_label = new Label(format_bubble_time()) {
+                    xalign = 1,
+                    halign = Align.END
+                };
+                bubble_time_label.add_css_class("lingo-bubble-time");
+                bubble_meta_box.append(bubble_read_label);
+                bubble_meta_box.append(bubble_time_label);
+                bubble_hbox.append(bubble_meta_box);
+                bubble_hbox.append(bubble_content_box);
+            } else {
+                bubble_time_label = new Label(format_bubble_time()) {
+                    xalign = 0,
+                    halign = Align.START
+                };
+                bubble_time_label.add_css_class("lingo-bubble-time");
+                bubble_meta_box.append(bubble_time_label);
+                bubble_hbox.append(bubble_content_box);
+                bubble_hbox.append(bubble_meta_box);
+            }
+
+            bubble_outer_box.append(bubble_hbox);
+            main_grid.attach(bubble_outer_box, 0, 1, 5, 1);
+
+            if (content_meta_item != null) {
+                item_mark_binding = item.bind_property("mark", this, "item-mark", BindingFlags.SYNC_CREATE);
+                item_mark_handler_id = this.notify["item-mark"].connect_after(update_received_mark);
+                update_received_mark();
+            }
+        }
+
         widget = item.get_widget(this, Plugins.WidgetType.GTK4) as Widget;
         if (widget != null) {
             widget.valign = Align.END;
             set_widget(widget, Plugins.WidgetType.GTK4, 2);
         }
 
-        if (item.requires_header) {
+        if (item.requires_header && !bubble_mode) {
             // TODO: For MUC messags, use real jid from message if known
             avatar_picture.model = new ViewModel.CompatAvatarPictureModel(stream_interactor).add_participant(conversation, item.jid);
         }
@@ -80,29 +204,54 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
     }
 
     private void set_header() {
-        if (!show_skeleton) return;
+        if (!show_skeleton || header_initialized || is_disposed) return;
+        header_initialized = true;
 
         update_name_label();
-//            name_label.style_updated.connect(update_name_label);
-            updated_roster_handler_id = stream_interactor.get_module(RosterManager.IDENTITY).updated_roster_item.connect((account, jid, roster_item) => {
-            if (this.conversation.account.equals(account) && this.conversation.counterpart.equals(jid)) {
+        updated_roster_handler_id = stream_interactor.get_module(RosterManager.IDENTITY).updated_roster_item.connect((account, jid, roster_item) => {
+            if (this.conversation.account.equals(account) && this.conversation.counterpart.equals_bare(jid)) {
                 update_name_label();
             }
         });
 
-        item.notify["encryption"].connect(update_encryption_icon);
+        if (bubble_mode) {
+            return;
+        }
+
         update_encryption_icon();
 
         if (item.time != null) {
             update_time();
         }
 
-        item.bind_property("mark", this, "item-mark", BindingFlags.SYNC_CREATE);
-        this.notify["item-mark"].connect_after(update_received_mark);
-        update_received_mark();
+        if (item_mark_binding == null) {
+            item_mark_binding = item.bind_property("mark", this, "item-mark", BindingFlags.SYNC_CREATE);
+            item_mark_handler_id = this.notify["item-mark"].connect_after(update_received_mark);
+            update_received_mark();
+        }
     }
 
     public void set_widget(Object object, Plugins.WidgetType type, int priority) {
+        if (bubble_mode && bubble_content_box != null && bubble_outer_box != null) {
+            foreach (var content_widget in content_widgets.values) {
+                content_widget.unparent();
+            }
+
+            content_widgets[priority] = (Widget) object;
+            for (int i = 0; i < 5; i++) {
+                if (!content_widgets.has_key(i)) continue;
+                Widget cw = content_widgets[i];
+                if (i < 3) {
+                    bubble_content_box.append(cw);
+                } else {
+                    cw.halign = is_own_item() ? Align.END : Align.START;
+                    cw.add_css_class("lingo-bubble-reactions");
+                    bubble_outer_box.append(cw);
+                }
+            }
+            return;
+        }
+
         foreach (var content_widget in content_widgets.values) {
             content_widget.unparent();
         }
@@ -111,11 +260,7 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         int row_no = 1;
         for (int i = 0; i < 5; i++) {
             if (!content_widgets.has_key(i)) continue;
-            if (item is MetaDateItem) {
-                main_grid.attach(content_widgets[i], 0, row_no, 5, 1);
-            } else {
-                main_grid.attach(content_widgets[i], 1, row_no, 4, 1);
-            }
+            main_grid.attach(content_widgets[i], 0, row_no, 5, 1);
             row_no++;
         }
     }
@@ -144,6 +289,20 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
             return;
         }
 
+        if (bubble_mode) {
+            main_grid.remove_css_class("lingo-pidgin-inline");
+            main_grid.remove_css_class("has-skeleton");
+            main_grid.add_css_class("lingo-bubble-row");
+            name_label.visible = false;
+            time_label.visible = false;
+            encryption_image.visible = false;
+            received_image.visible = false;
+            if (bubble_sender_label != null) {
+                bubble_sender_label.visible = show_skeleton;
+            }
+            return;
+        }
+
         main_grid.add_css_class("lingo-pidgin-inline");
 
         if (item is MessageMetaItem) {
@@ -157,7 +316,7 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
 
         name_label.visible = show_skeleton;
         time_label.visible = show_skeleton;
-        encryption_image.visible = show_skeleton;
+        encryption_image.visible = false;
         received_image.visible = show_skeleton;
 
         if (show_skeleton || content_meta_item == null) {
@@ -182,28 +341,9 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
     }
 
     private void update_encryption_icon() {
-        Application app = GLib.Application.get_default() as Application;
-
-        ContentMetaItem ci = item as ContentMetaItem;
-        if (item.encryption != Encryption.NONE && item.encryption != Encryption.UNKNOWN && ci != null) {
-            string? icon_name = null;
-            var encryption_entry = app.plugin_registry.encryption_list_entries[item.encryption];
-            if (encryption_entry != null) icon_name = encryption_entry.get_encryption_icon_name(conversation, ci.content_item);
-            encryption_image.icon_name = icon_name ?? "changes-prevent-symbolic";
-            encryption_image.visible = true;
-        }
-
-        if (item.encryption == Encryption.NONE) {
-            if (conversation.encryption != Encryption.NONE) {
-                encryption_image.icon_name = "changes-allow-symbolic";
-                encryption_image.tooltip_text = Util.string_if_tooltips_active(_("Unencrypted"));
-                Util.force_error_color(encryption_image);
-                encryption_image.visible = true;
-            } else if (conversation.encryption == Encryption.NONE) {
-                encryption_image.icon_name = null;
-                encryption_image.visible = false;
-            }
-        }
+        if (encryption_image == null) return;
+        encryption_image.icon_name = null;
+        encryption_image.visible = false;
     }
 
     private void on_reaction_box_activated(Widget widget) {
@@ -221,10 +361,37 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
     }
 
     private void update_name_label() {
-        name_label.label = Util.get_participant_display_name(stream_interactor, conversation, item.jid, true);
+        string display = Util.get_participant_display_name(stream_interactor, conversation, item.jid, true);
+        name_label.label = display;
+        if (bubble_sender_label != null) {
+            bubble_sender_label.label = display;
+        }
     }
 
     private void update_received_mark() {
+        if (content_meta_item == null) return;
+        if (bubble_mode) {
+            if (bubble_read_label != null) {
+                switch (content_meta_item.mark) {
+                    case Message.Marked.READ:
+                        bubble_read_label.label = "已讀";
+                        bubble_read_label.remove_css_class("lingo-bubble-read-error");
+                        bubble_read_label.add_css_class("lingo-bubble-read");
+                        bubble_read_label.visible = true;
+                        break;
+                    case Message.Marked.WONTSEND:
+                        bubble_read_label.label = "傳送失敗";
+                        bubble_read_label.remove_css_class("lingo-bubble-read");
+                        bubble_read_label.add_css_class("lingo-bubble-read-error");
+                        bubble_read_label.visible = true;
+                        break;
+                    default:
+                        bubble_read_label.visible = false;
+                        break;
+                }
+            }
+            return;
+        }
         switch (content_meta_item.mark) {
             case Message.Marked.RECEIVED: 
                 received_image.icon_name = "dino-tick-symbolic";
@@ -302,7 +469,10 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         return main_grid;
     }
 
-    public override void dispose() {
+    public void cleanup() {
+        if (is_disposed) return;
+        is_disposed = true;
+
         if (time_update_timeout != 0) {
             Source.remove(time_update_timeout);
             time_update_timeout = 0;
@@ -311,34 +481,64 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
             stream_interactor.get_module(RosterManager.IDENTITY).disconnect(updated_roster_handler_id);
             updated_roster_handler_id = 0;
         }
-        reactions_controller = null;
+        if (item_encryption_handler_id != 0 && item != null) {
+            item.disconnect(item_encryption_handler_id);
+            item_encryption_handler_id = 0;
+        }
+        if (item_mark_binding != null) {
+            item_mark_binding.unbind();
+            item_mark_binding = null;
+        }
+        if (item_mark_handler_id != 0) {
+            this.disconnect(item_mark_handler_id);
+            item_mark_handler_id = 0;
+        }
+        if (reactions_controller != null) {
+            reactions_controller.cleanup();
+            reactions_controller = null;
+        }
 
-        // Children won't be disposed automatically
+        foreach (Widget content_widget in content_widgets.values) {
+            content_widget.unparent();
+        }
+        content_widgets.clear();
+        widget = null;
+
+        if (bubble_outer_box != null) {
+            bubble_outer_box.unparent();
+            bubble_outer_box = null;
+        }
+        bubble_hbox = null;
+        bubble_content_box = null;
+        bubble_meta_box = null;
+        bubble_sender_label = null;
+        bubble_read_label = null;
+        bubble_time_label = null;
+
         if (name_label != null) {
             name_label.unparent();
-            name_label.dispose();
             name_label = null;
         }
         if (time_label != null) {
             time_label.unparent();
-            time_label.dispose();
             time_label = null;
         }
         if (avatar_picture != null) {
             avatar_picture.unparent();
-            avatar_picture.dispose();
             avatar_picture = null;
         }
         if (encryption_image != null) {
             encryption_image.unparent();
-            encryption_image.dispose();
             encryption_image = null;
         }
         if (received_image != null) {
             received_image.unparent();
-            received_image.dispose();
             received_image = null;
         }
+    }
+
+    public override void dispose() {
+        cleanup();
         base.dispose();
     }
 }

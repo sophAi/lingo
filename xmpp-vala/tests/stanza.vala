@@ -13,6 +13,7 @@ class StanzaTest : Gee.TestCase {
         add_test("vcard_publish_iq", test_vcard_publish_iq);
         add_test("retraction_stanza", test_retraction_stanza);
         add_test("sticker_stanza", test_sticker_stanza);
+        add_test("lingo_sticker_ref", test_lingo_sticker_ref);
     }
 
     private async void test_node_one(Gee.TestFinishedCallback cb) {
@@ -244,6 +245,60 @@ class StanzaTest : Gee.TestCase {
             var normal = new MessageStanza() { to = to, type_ = MessageStanza.TYPE_CHAT, body = "hi" };
             fail_if(Xmpp.Xep.Stickers.is_sticker(normal));
             fail_if(Xmpp.Xep.Stickers.get_sticker_pack(normal) != null);
+        } catch (InvalidJidError e) {
+            fail_if_reached("Unexpected InvalidJidError");
+        }
+    }
+
+    private void test_lingo_sticker_ref() {
+        try {
+            // Round-trip URI with Unicode pack name, spaces, and gif filename
+            string uri = Xmpp.Xep.LingoStickerRef.build_sticker_ref_uri("可愛貓咪", "happy dance.gif");
+            string pack, filename;
+            fail_if_not(Xmpp.Xep.LingoStickerRef.parse_sticker_ref_uri(uri, out pack, out filename));
+            fail_if_not_eq_str(pack, "可愛貓咪");
+            fail_if_not_eq_str(filename, "happy dance.gif");
+
+            // Empty pack normalizes to 預設
+            string def_uri = Xmpp.Xep.LingoStickerRef.build_sticker_ref_uri("", "wave.png");
+            fail_if_not(Xmpp.Xep.LingoStickerRef.parse_sticker_ref_uri(def_uri, out pack, out filename));
+            fail_if_not_eq_str(pack, "預設");
+            fail_if_not_eq_str(filename, "wave.png");
+
+            // Reject path traversal, hidden files, and non-matching text
+            fail_if(Xmpp.Xep.LingoStickerRef.is_safe_segment("../etc/passwd"));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_safe_segment("a/b"));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_safe_segment(".."));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_safe_segment(".secret.gif"));
+            fail_if(Xmpp.Xep.LingoStickerRef.parse_sticker_ref_uri("lingo-sticker://..%2Fetc/passwd", out pack, out filename));
+            fail_if(Xmpp.Xep.LingoStickerRef.parse_sticker_ref_uri("lingo-sticker://cats/.hidden.gif", out pack, out filename));
+            fail_if(Xmpp.Xep.LingoStickerRef.parse_sticker_ref_uri("hello world", out pack, out filename));
+
+            // Probe IQ nodes and hit/miss/error detection
+            var probe_node = Xmpp.Xep.LingoStickerRef.build_probe_node("可愛貓咪", "dance.gif");
+            fail_if_not_eq_str(probe_node.name, "sticker-probe");
+            fail_if_not_eq_str(probe_node.ns_uri, Xmpp.Xep.LingoStickerRef.NS_URI);
+            fail_if_not_eq_str(probe_node.get_attribute("pack"), "可愛貓咪");
+            fail_if_not_eq_str(probe_node.get_attribute("filename"), "dance.gif");
+
+            var req_iq = new Iq.Stanza.get(probe_node) {
+                from = new Jid("alice@example.org/res"),
+                to = new Jid("bob@example.org/res")
+            };
+            var hit_iq = new Iq.Stanza.result(req_iq, Xmpp.Xep.LingoStickerRef.build_probe_result_node(true));
+            var miss_iq = new Iq.Stanza.result(req_iq, Xmpp.Xep.LingoStickerRef.build_probe_result_node(false));
+            var err_iq = new Iq.Stanza.error(req_iq, new ErrorStanza.service_unavailable());
+            fail_if_not(Xmpp.Xep.LingoStickerRef.is_probe_hit(hit_iq));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_probe_hit(miss_iq));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_probe_hit(err_iq));
+            fail_if(Xmpp.Xep.LingoStickerRef.is_probe_hit(null));
+
+            // MessageStanza <sticker-ref> element
+            var msg = new MessageStanza() { to = new Jid("bob@example.org"), type_ = MessageStanza.TYPE_CHAT };
+            Xmpp.Xep.LingoStickerRef.set_sticker_ref(msg, "預設", "smile.gif");
+            fail_if_not(Xmpp.Xep.LingoStickerRef.get_sticker_ref(msg, out pack, out filename));
+            fail_if_not_eq_str(pack, "預設");
+            fail_if_not_eq_str(filename, "smile.gif");
         } catch (InvalidJidError e) {
             fail_if_reached("Unexpected InvalidJidError");
         }

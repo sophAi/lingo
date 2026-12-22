@@ -18,7 +18,7 @@ usage() {
     cat <<'EOF'
 Usage: ./build_deb.sh [OPTIONS]
 
-Build an installable Debian package (.deb) of Lingo for Linux Mint 22.3 (MATE / Ubuntu 24.04 noble).
+Build an installable Debian package (.deb) of Lingo for Linux Mint 27 (MATE / Ubuntu 26.04 resolute).
 
 Options:
   --version <ver>      Override Debian package version (or set LINGO_DEB_VERSION)
@@ -84,13 +84,29 @@ done
 DEB_ARCH="$(dpkg --print-architecture)"
 MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
 
+MINT_VER="27"
+SUITE_CODENAME="resolute"
+DISTRO_LABEL="Linux Mint 27 (MATE / Ubuntu 26.04 resolute)"
+if [[ -r /etc/os-release ]]; then
+    IFS='|' read -r OS_ID OS_VER OS_UBUNTU_CODE < <(
+        # shellcheck disable=SC1091
+        . /etc/os-release
+        printf '%s|%s|%s\n' "${ID:-}" "${VERSION_ID:-}" "${UBUNTU_CODENAME:-}"
+    )
+    if [[ "${OS_ID}" == "linuxmint" && -n "${OS_VER}" ]]; then
+        MINT_VER="${OS_VER}"
+        SUITE_CODENAME="${OS_UBUNTU_CODE:-resolute}"
+        DISTRO_LABEL="Linux Mint ${MINT_VER} (MATE / Ubuntu ${SUITE_CODENAME})"
+    fi
+fi
+
 if [[ -z "$VERSION" ]]; then
     DATE_STAMP="$(date -u +%Y%m%d)"
     if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --short HEAD >/dev/null 2>&1; then
         GIT_SHA="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
-        VERSION="0.5.1+lingo.${DATE_STAMP}.${GIT_SHA}-1mint22.3"
+        VERSION="0.5.1+lingo.${DATE_STAMP}.${GIT_SHA}-1mint${MINT_VER}"
     else
-        VERSION="0.5.1+lingo.${DATE_STAMP}-1mint22.3"
+        VERSION="0.5.1+lingo.${DATE_STAMP}-1mint${MINT_VER}"
     fi
 fi
 
@@ -98,6 +114,7 @@ echo "=== Building Lingo .deb ==="
 echo "  Root dir   : ${ROOT_DIR}"
 echo "  Build dir  : ${BUILD_DIR}"
 echo "  Output dir : ${OUTPUT_DIR}"
+echo "  Distro     : ${DISTRO_LABEL}"
 echo "  Arch       : ${DEB_ARCH} (${MULTIARCH})"
 echo "  Version    : ${VERSION}"
 
@@ -184,6 +201,10 @@ Files: main/data/sounds/purple/*
 Copyright: Pidgin / libpurple contributors
 License: GPL-2.0+
 
+Files: main/data/sounds/freedesktop/*
+Copyright: freedesktop.org sound-theme-freedesktop contributors
+License: GPL-2.0+
+
 License: GPL-3.0+
  This program is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -205,14 +226,18 @@ EOF
 
 CHANGELOG_DATE="$(date -R)"
 cat > "${TMP_DIR}/changelog.Debian" <<EOF
-lingo (${VERSION}) noble; urgency=medium
+lingo (${VERSION}) ${SUITE_CODENAME}; urgency=medium
 
-  * Custom Lingo build for Linux Mint 22.3 (MATE / Ubuntu 24.04 noble).
-  * Includes SQLCipher database encryption, XHTML5 logger, classic 3D Pidgin
-    theme, MATE tray icon, Pidgin sounds, X11 global hotkeys, custom styled
-    notification popups, XEP-0424 message retraction, backup/restore, custom
-    emoji packs with inline input mixing (Strategy 1a), XEP-0449 stickers,
-    and animated GIF playback.
+  * Custom Lingo build for ${DISTRO_LABEL}.
+  * Includes single-buddy focused chatbox, switchable LINE-style bubble mode
+    with read receipts and adjustable gray meta font size, independent buddy
+    list/chatbox/input background color and opacity settings, unified emoji and
+    custom sticker panel with preview sizes and optimizer, two-way XMPP <iq>
+    sticker-ref bandwidth-saving sync (urn:lingo:sticker-ref:0) with MUC and
+    offline local download skip, merged multi-select Insert button, call
+    ringtone/ringback/busy sounds, notification popup position and monitor
+    selection, SQLCipher encryption, XHTML5 logger, classic 3D Pidgin theme,
+    MATE tray icon, X11 global hotkeys, XEP-0424 retraction, and backup/restore.
 
  -- Lingo Maintainers <lingo@users.noreply.github.com>  ${CHANGELOG_DATE}
 EOF
@@ -295,14 +320,19 @@ Replaces: dino-im, dino-im-common
 Provides: dino-im
 Description: Pidgin-inspired modern XMPP desktop client based on Dino
  Lingo is a customized Linux desktop XMPP instant messaging client built on
- Dino v0.5.1 (Vala + GTK4 + libadwaita) for Linux Mint MATE 22.3.
+ Dino v0.5.1 (Vala + GTK4 + libadwaita) for ${DISTRO_LABEL}.
  .
- Features include classic 3D Pidgin-style dual windows, MATE Panel tray icon,
- SQLCipher (AES-256) encrypted local database, OMEMO/OpenPGP/DTLS-SRTP
- encryption with OMEMO safe auto-fallback, XHTML5 daily logging with encrypted
- backup and merge restore, custom styled notification popups, X11 global
- hotkeys, XEP-0424 message retraction, custom emoji packs with inline input
- mixing, XEP-0449 stickers, animated GIF playback, and Pidgin sound alerts.
+ Features include classic 3D Pidgin-style dual windows, single-buddy focused
+ chatbox, switchable LINE-style bubble mode with read receipts and adjustable
+ meta font size, independent background color/opacity settings for buddy list,
+ chatbox, and input box, unified emoji & custom sticker panel with preview size
+ presets and optimizer, two-way XMPP <iq> sticker-ref sync (saving upload and
+ download bandwidth for matching pack+filename), merged multi-select Insert
+ button, MATE Panel tray icon, SQLCipher (AES-256) encrypted local database,
+ OMEMO/OpenPGP/DTLS-SRTP encryption with OMEMO safe auto-fallback, XHTML5 daily
+ logging with encrypted backup and merge restore, custom styled notification
+ popups with position/monitor selection, X11 global hotkeys, XEP-0424 message
+ retraction, animated GIF playback, and Pidgin/call ringtone sound alerts.
 EOF
 
 cat > "${DEBIAN_DIR}/shlibs" <<'EOF'

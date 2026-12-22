@@ -23,6 +23,7 @@ namespace Dino.Ui.Quote {
         public bool can_abort { get; set; default=false; }
 
         private uint display_time_timeout;
+        private ulong local_alias_handler_id = 0;
 
         public Model.from_content_item(ContentItem content_item, Conversation conversation, StreamInteractor stream_interactor) {
             this.display_name = Util.get_participant_display_name(stream_interactor, conversation, content_item.jid, true);
@@ -39,6 +40,11 @@ namespace Dino.Ui.Quote {
             this.stream_interactor = stream_interactor;
             this.conversation = conversation;
             this.author_jid = content_item.jid;
+            local_alias_handler_id = stream_interactor.get_module(RosterManager.IDENTITY).local_alias_changed.connect((account, jid, alias) => {
+                if (this.conversation.account.equals(account) && this.author_jid.equals_bare(jid)) {
+                    this.display_name = Util.get_participant_display_name(this.stream_interactor, this.conversation, this.author_jid, true);
+                }
+            });
         }
 
         private void on_display_time_timeout() {
@@ -51,6 +57,10 @@ namespace Dino.Ui.Quote {
         }
 
         public override void dispose() {
+            if (stream_interactor != null && local_alias_handler_id != 0) {
+                stream_interactor.get_module(RosterManager.IDENTITY).disconnect(local_alias_handler_id);
+                local_alias_handler_id = 0;
+            }
             base.dispose();
 
             if (display_time_timeout != 0) {

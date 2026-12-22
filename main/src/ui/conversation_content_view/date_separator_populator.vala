@@ -29,7 +29,11 @@ class DateSeparatorPopulator : Plugins.ConversationItemPopulator, Plugins.Conver
     }
 
     public void close(Conversation conversation) {
-        item_collection.inserted_item.disconnect(on_inserted_item);
+        if (item_collection != null) {
+            item_collection.inserted_item.disconnect(on_inserted_item);
+            item_collection = null;
+        }
+        current_conversation = null;
     }
 
     public void populate_timespan(Conversation conversation, DateTime after, DateTime before) { }

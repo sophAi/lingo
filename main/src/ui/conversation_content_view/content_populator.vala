@@ -25,6 +25,14 @@ public class ContentProvider : ContentItemCollection, Object {
         stream_interactor.get_module(ContentItemStore.IDENTITY).init(conversation, this);
     }
 
+    public void uninit() {
+        if (current_conversation != null) {
+            stream_interactor.get_module(ContentItemStore.IDENTITY).uninit(current_conversation, this);
+            current_conversation = null;
+        }
+        this.item_collection = null;
+    }
+
     public void insert_item(ContentItem item) {
         item_collection.insert_item(create_content_meta_item(item));
     }

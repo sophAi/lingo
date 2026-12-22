@@ -28,6 +28,9 @@ public class MessageMetaItem : ContentMetaItem {
     ulong realize_id = -1;
     ulong marked_notify_handler_id = -1;
     uint pending_timeout_id = -1;
+    private ulong local_alias_handler_id = 0;
+    private ulong bg_color_handler_id = 0;
+    private Dino.Entities.Settings? app_settings = null;
 
     public Label label = new Label("") { use_markup=true, xalign=0, selectable=true, wrap=true, wrap_mode=Pango.WrapMode.WORD_CHAR, hexpand=true, vexpand=true };
 
@@ -37,6 +40,18 @@ public class MessageMetaItem : ContentMetaItem {
         this.stream_interactor = stream_interactor;
 
         stream_interactor.get_module(MessageCorrection.IDENTITY).received_correction.connect(on_received_correction);
+        local_alias_handler_id = stream_interactor.get_module(RosterManager.IDENTITY).local_alias_changed.connect((account, jid, alias) => {
+            if (message_item != null && message_item.conversation.account.equals(account) && message_item.message.from.equals_bare(jid)) {
+                update_label();
+            }
+        });
+        Dino.Application? app = Dino.Application.get_default();
+        if (app != null && app.settings != null) {
+            app_settings = app.settings;
+            bg_color_handler_id = app_settings.notify["chatbox-bg-color"].connect(() => {
+                if (label != null) update_label();
+            });
+        }
 
         label.activate_link.connect(on_label_activate_link);
 
@@ -99,6 +114,10 @@ public class MessageMetaItem : ContentMetaItem {
 
         markup_text = Util.remove_fallbacks_adjust_markups(markup_text, message.quoted_item_id > 0, message.get_fallbacks(), markups);
 
+        bool bubble_mode = (app_settings != null && app_settings.chatbox_message_style == "line_bubble");
+        label.hexpand = !bubble_mode;
+        label.max_width_chars = bubble_mode ? 36 : -1;
+
         DateTime local_time = (message.time ?? new DateTime.now_utc()).to_local();
         string time_str = local_time.format("(%H時%M分%S秒)");
         string raw_sender = Util.get_participant_display_name(stream_interactor, conversation, message.from, true);
@@ -108,7 +127,7 @@ public class MessageMetaItem : ContentMetaItem {
             : (is_dark ? "#ff7b7b" : "#a82525");
         string enc_tag = (message.encryption == Encryption.OMEMO || message.encryption == Encryption.PGP) ? " 🔒" : "";
         string prefix_plain = @"$time_str $raw_sender$enc_tag: ";
-        uint prefix_bytes = (uint) prefix_plain.length;
+        uint prefix_bytes = bubble_mode ? 0 : (uint) prefix_plain.length;
 
         var bold_attr = Pango.attr_weight_new(Pango.Weight.BOLD);
         var italic_attr = Pango.attr_style_new(Pango.Style.ITALIC);
@@ -200,9 +219,11 @@ public class MessageMetaItem : ContentMetaItem {
             additional_info = AdditionalInfo.DELIVERY_FAILED;
         }
 
-        string prefix_markup = @"<span foreground='$sender_color'>$(GLib.Markup.escape_text(time_str)) <b>$(GLib.Markup.escape_text(raw_sender))$enc_tag:</b></span> ";
-        markup_text = prefix_markup + markup_text;
-        theme_dependent = true;
+        if (!bubble_mode) {
+            string prefix_markup = @"<span foreground='$sender_color'>$(GLib.Markup.escape_text(time_str)) <b>$(GLib.Markup.escape_text(raw_sender))$enc_tag:</b></span> ";
+            markup_text = prefix_markup + markup_text;
+            theme_dependent = true;
+        }
 
         if (theme_dependent && realize_id == -1) {
             realize_id = label.realize.connect(update_label);
@@ -316,6 +337,14 @@ public class MessageMetaItem : ContentMetaItem {
 
     public override void dispose() {
         stream_interactor.get_module(MessageCorrection.IDENTITY).received_correction.disconnect(on_received_correction);
+        if (local_alias_handler_id != 0) {
+            stream_interactor.get_module(RosterManager.IDENTITY).disconnect(local_alias_handler_id);
+            local_alias_handler_id = 0;
+        }
+        if (app_settings != null && bg_color_handler_id != 0) {
+            app_settings.disconnect(bg_color_handler_id);
+            bg_color_handler_id = 0;
+        }
         this.notify["in-edit-mode"].disconnect(on_in_edit_mode_changed);
         if (marked_notify_handler_id != -1) {
             this.disconnect(marked_notify_handler_id);

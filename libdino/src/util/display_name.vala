@@ -37,7 +37,12 @@ namespace Dino {
             if (account.alias != null && account.alias.length == 0) return null;
             return account.alias;
         }
-        Roster.Item roster_item = stream_interactor.get_module(RosterManager.IDENTITY).get_roster_item(account, jid);
+        RosterManager rm = stream_interactor.get_module(RosterManager.IDENTITY);
+        string? local_alias = rm.get_local_alias(account, jid);
+        if (local_alias != null && local_alias.length > 0) {
+            return local_alias;
+        }
+        Roster.Item roster_item = rm.get_roster_item(account, jid);
         if (roster_item != null && roster_item.name != null && roster_item.name != "") {
             return roster_item.name;
         }

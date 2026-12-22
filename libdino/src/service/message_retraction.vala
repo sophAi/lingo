@@ -282,7 +282,7 @@ public class MessageRetraction : StreamInteractionModule, Object {
             file_name = ft.file_name;
             candidate_file_path = ft.path;
 
-            if (ft.provider == FileManager.HTTP_PROVIDER_ID && ft.info != null) {
+            if ((ft.provider == FileManager.HTTP_PROVIDER_ID || ft.provider == FileManager.SFS_PROVIDER_ID) && ft.info != null) {
                 int parsed_id = 0;
                 if (int.try_parse(ft.info, out parsed_id) && parsed_id > 0) {
                     extra_msg_id = parsed_id;

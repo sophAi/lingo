@@ -180,16 +180,16 @@ public class HttpFileSender : FileSender, Object {
     }
 
     private void check_add_sfs_element(Entities.Message message, Xmpp.MessageStanza message_stanza, Conversation conversation) {
-        if (message.encryption != Encryption.NONE) return;
-
         FileTransfer? file_transfer = stream_interactor.get_module(FileTransferStorage.IDENTITY).get_file_by_message_id(message.id, conversation);
         if (file_transfer == null) return;
 
-        Xep.StatelessFileSharing.set_sfs_element(message_stanza, file_transfer.file_sharing_id, file_transfer.file_metadata, file_transfer.sfs_sources);
         if (file_transfer.is_sticker()) {
-            Xep.Stickers.set_sticker(message_stanza, file_transfer.sticker_pack ?? "custom");
+            Xep.Stickers.set_sticker(message_stanza, file_transfer.sticker_pack ?? "預設");
         }
 
+        if (message.encryption != Encryption.NONE) return;
+
+        Xep.StatelessFileSharing.set_sfs_element(message_stanza, file_transfer.file_sharing_id, file_transfer.file_metadata, file_transfer.sfs_sources);
         Xep.MessageProcessingHints.set_message_hint(message_stanza, Xep.MessageProcessingHints.HINT_STORE);
     }
 
