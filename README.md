@@ -10,7 +10,7 @@
 * **端對端加密（E2EE）**：內建 **OMEMO（XEP-0384）**、**OMEMO 加密媒體分享（XEP-0454）**、**OpenPGP** 與 **DTLS-SRTP 語音／視訊通話加密（XEP-0320）**。
 * **OMEMO 安全自動模式（`omemo_auto_fallback`）**：開啟預設啟用 OMEMO 的一對一對話時自動偵測遠端 PEP `devicelist`；若對方**從未啟用過 OMEMO** 且處於連線狀態，自動降級為未加密對話並顯示非阻擋提示，待對方日後啟用 OMEMO 時自動切回加密；若對方曾有 OMEMO 裝置紀錄則保留嚴格警告以防止降級攻擊。
 * **傳輸通道加密**：支援 Direct TLS 與 STARTTLS。
-* **本機靜態資料庫加密**：透過 **SQLCipher（AES-256）** 保護 `qlite` 本機資料庫（帳號、訊息索引、設定、對話與 OMEMO/OpenPGP 金鑰庫），並整合 `libsecret` 與 `LINGO_DB_KEY` 環境變數管理金鑰。
+* **本機靜態資料庫加密**：透過 **SQLCipher（AES-256）** 保護 `qlite` 本機資料庫（帳號、訊息索引、設定、對話與 OMEMO/OpenPGP 金鑰庫）。預設將 64-hex 金鑰保存於各 profile 目錄下的 `0600` 權限檔案 **`<storage_dir>/.db.key`**（例如 `~/.local/share/lingo-<profile>/.db.key`），開機自動啟動不會跳出 GNOME Keyring 解鎖提示，且整個 profile 資料夾可直接攜帶轉移；舊版已存於 GNOME Keyring（`libsecret`）的 profile 會在首次啟動時（先解鎖再搜尋）自動一次性遷移至 `.db.key`；若磁碟已有既有資料庫但無法取得金鑰，**嚴格拒絕產生／覆寫新金鑰**。仍支援透過 `LINGO_DB_KEY` 環境變數覆寫金鑰。
 
 ### 2. 類 Pidgin 經典立體介面、單一好友對話框、LINE 氣泡模式與全域快捷鍵
 * **經典立體風格（`ui_classic_3d`，預設啟用）**：採用立體按鈕、銀灰邊框與內建 12 份 **Pidgin 16×16 彩色立體圖示**（`main/data/icons/pidgin/`），對話工具列精簡並同時顯示彩色圖示與簡短文字標籤（`插入`、`表情`、`注意！`、加密狀態）；可於偏好設定隨時切回現代扁平 Adwaita 風格。

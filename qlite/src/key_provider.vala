@@ -36,7 +36,7 @@ public class KeyProvider {
         }
         mutex.unlock();
 
-        string raw_key = resolve_or_create_key(storage_dir);
+        string raw_key = resolve_or_create_key(storage_dir, db_path);
         string pragma_sql = format_pragma_key(raw_key);
 
         mutex.lock();
@@ -66,42 +66,163 @@ public class KeyProvider {
         return true;
     }
 
-    private static string resolve_or_create_key(string storage_dir) {
-        var attr_types = new HashTable<string, Secret.SchemaAttributeType>(str_hash, str_equal);
-        attr_types.insert("storage_dir", Secret.SchemaAttributeType.STRING);
-        var schema = new Secret.Schema.newv("im.lingo.Lingo.DbKey", Secret.SchemaFlags.NONE, attr_types);
-
-        var attrs = new HashTable<string, string>(str_hash, str_equal);
-        attrs.insert("storage_dir", storage_dir);
-
+    private static bool is_non_empty_regular_file(string path) {
+        if (!FileUtils.test(path, FileTest.IS_REGULAR)) {
+            return false;
+        }
         try {
-            string? stored = Secret.password_lookupv_sync(schema, attrs, null);
-            if (stored != null && stored.length > 0) {
-                return stored;
-            }
+            FileInfo info = File.new_for_path(path).query_info(FileAttribute.STANDARD_SIZE, FileQueryInfoFlags.NONE, null);
+            return info.get_size() > 0;
         } catch (Error e) {
-            warning("Secret Service lookup failed (%s); using local 0600 keyfile fallback", e.message);
-            return get_or_create_keyfile(storage_dir);
+            return false;
+        }
+    }
+
+    public static bool has_existing_db_files(string storage_dir, string? target_db_path = null) {
+        if (target_db_path != null && target_db_path != ":memory:" && !target_db_path.has_prefix("file::memory:")) {
+            if (is_non_empty_regular_file(target_db_path)) {
+                return true;
+            }
+        }
+        string[] known_dbs = { "dino.db", "omemo.db", "pgp.db" };
+        foreach (string name in known_dbs) {
+            if (is_non_empty_regular_file(Path.build_filename(storage_dir, name))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string? extract_secret_from_items(Secret.Service svc, GLib.List<Secret.Item> items) {
+        foreach (Secret.Item item in items) {
+            try {
+                if (item.get_locked()) {
+                    var to_unlock = new GLib.List<GLib.DBusProxy>();
+                    to_unlock.append(item);
+                    GLib.List<GLib.DBusProxy>? unlocked = null;
+                    svc.unlock_sync(to_unlock, null, out unlocked);
+                    if (item.get_locked()) {
+                        continue;
+                    }
+                }
+                Secret.Value? val = item.get_secret();
+                if (val == null) {
+                    item.load_secret_sync(null);
+                    val = item.get_secret();
+                }
+                if (val != null) {
+                    unowned string? text = val.get_text();
+                    if (text != null && text.length > 0) {
+                        return text.dup();
+                    }
+                }
+            } catch (Error e) {
+                warning("Failed to load secret from keyring item: %s", e.message);
+            }
+        }
+        return null;
+    }
+
+    private static string? lookup_key_in_secret_service(
+        Secret.Schema schema,
+        HashTable<string, string> attrs,
+        out bool keyring_available,
+        out bool keyring_locked_or_cancelled
+    ) {
+        keyring_available = false;
+        keyring_locked_or_cancelled = false;
+
+        string? dbus_addr = Environment.get_variable("DBUS_SESSION_BUS_ADDRESS");
+        if (dbus_addr == null || dbus_addr.strip().length == 0) {
+            return null;
         }
 
-        string new_key = read_keyfile_if_exists(storage_dir) ?? generate_random_hex_key();
         try {
-            bool ok = Secret.password_storev_sync(
-                schema,
-                attrs,
-                Secret.COLLECTION_DEFAULT,
-                @"Lingo SQLCipher DB Key ($storage_dir)",
-                new_key,
+            Secret.Service svc = Secret.Service.get_sync(
+                Secret.ServiceFlags.OPEN_SESSION | Secret.ServiceFlags.LOAD_COLLECTIONS,
                 null
             );
-            if (ok) {
-                return new_key;
+            keyring_available = true;
+
+            // Unlock the default collection BEFORE searching so locked keyrings never look "empty"
+            Secret.Collection? def_coll = Secret.Collection.for_alias_sync(
+                svc,
+                Secret.COLLECTION_DEFAULT,
+                Secret.CollectionFlags.NONE,
+                null
+            );
+            if (def_coll != null && def_coll.get_locked()) {
+                var to_unlock = new GLib.List<GLib.DBusProxy>();
+                to_unlock.append(def_coll);
+                GLib.List<GLib.DBusProxy>? unlocked = null;
+                svc.unlock_sync(to_unlock, null, out unlocked);
+                if (def_coll.get_locked()) {
+                    keyring_locked_or_cancelled = true;
+                    return null;
+                }
             }
+
+            if (def_coll != null) {
+                GLib.List<Secret.Item> def_items = def_coll.search_sync(
+                    schema,
+                    attrs,
+                    Secret.SearchFlags.ALL | Secret.SearchFlags.UNLOCK | Secret.SearchFlags.LOAD_SECRETS,
+                    null
+                );
+                string? found = extract_secret_from_items(svc, def_items);
+                if (found != null) {
+                    return found;
+                }
+            }
+
+            // Fallback: search across all collections (helps if default keyring alias changed)
+            GLib.List<Secret.Item> all_items = svc.search_sync(
+                schema,
+                attrs,
+                Secret.SearchFlags.ALL | Secret.SearchFlags.UNLOCK | Secret.SearchFlags.LOAD_SECRETS,
+                null
+            );
+            return extract_secret_from_items(svc, all_items);
         } catch (Error e) {
-            warning("Secret Service store failed (%s); falling back to 0600 keyfile", e.message);
+            warning("Secret Service lookup failed (%s)", e.message);
+            return null;
+        }
+    }
+
+    private static string resolve_or_create_key(string storage_dir, string? db_path) {
+        // Default: always prefer per-profile local 0600 .db.key without touching GNOME Keyring
+        string? keyfile_key = read_keyfile_if_exists(storage_dir);
+        if (keyfile_key != null) {
+            return keyfile_key;
         }
 
-        return save_keyfile(storage_dir, new_key);
+        // Existing encrypted DB without .db.key: attempt one-time migration from legacy GNOME Keyring
+        if (has_existing_db_files(storage_dir, db_path)) {
+            var attr_types = new HashTable<string, Secret.SchemaAttributeType>(str_hash, str_equal);
+            attr_types.insert("storage_dir", Secret.SchemaAttributeType.STRING);
+            var schema = new Secret.Schema.newv("im.lingo.Lingo.DbKey", Secret.SchemaFlags.NONE, attr_types);
+
+            var attrs = new HashTable<string, string>(str_hash, str_equal);
+            attrs.insert("storage_dir", storage_dir);
+
+            bool keyring_available = false;
+            bool keyring_locked_or_cancelled = false;
+            string? stored = lookup_key_in_secret_service(schema, attrs, out keyring_available, out keyring_locked_or_cancelled);
+            if (stored != null && stored.length > 0) {
+                // Persist migrated key to .db.key so future launches never need GNOME Keyring
+                save_keyfile(storage_dir, stored);
+                return stored;
+            }
+
+            // CRITICAL SAFETY GUARD: never generate/overwrite a key when encrypted DB files already exist
+            if (keyring_locked_or_cancelled) {
+                error(@"Keyring unlock was cancelled or remained locked for existing database in '$storage_dir'; refusing to generate a new key.");
+            }
+            error(@"No SQLCipher key found in .db.key or legacy keyring for existing database in '$storage_dir'; refusing to generate a new key.");
+        }
+
+        // Brand-new profile: generate a random 64-hex key directly into 0600 .db.key
+        return save_keyfile(storage_dir, generate_random_hex_key());
     }
 
     private static string? read_keyfile_if_exists(string storage_dir) {
@@ -120,14 +241,6 @@ public class KeyProvider {
             warning("Failed to read existing keyfile %s: %s", keyfile, e.message);
         }
         return null;
-    }
-
-    private static string get_or_create_keyfile(string storage_dir) {
-        string? existing = read_keyfile_if_exists(storage_dir);
-        if (existing != null) {
-            return existing;
-        }
-        return save_keyfile(storage_dir, generate_random_hex_key());
     }
 
     private static string save_keyfile(string storage_dir, string hex_key) {

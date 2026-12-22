@@ -31,13 +31,14 @@ public class Database {
         Sqlite.config(Config.SERIALIZED);
 #if USE_SQLCIPHER
         ensure_not_plaintext_sqlite(file_name);
+        string key_sql = KeyProvider.get_pragma_key_sql(file_name);
 #endif
         int ec = Sqlite.Database.open_v2(file_name, out db, OPEN_READWRITE | OPEN_CREATE | 0x00010000);
         if (ec != Sqlite.OK) {
             error(@"SQLite error: %d - %s", db.errcode(), db.errmsg());
         }
 #if USE_SQLCIPHER
-        if (db.exec(KeyProvider.get_pragma_key_sql(file_name)) != Sqlite.OK) {
+        if (db.exec(key_sql) != Sqlite.OK) {
             error(@"SQLCipher key setup failed for $file_name: %d - %s", db.errcode(), db.errmsg());
         }
         if (db.exec("PRAGMA cipher_compatibility = 4;") != Sqlite.OK) {
