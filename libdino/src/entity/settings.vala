@@ -16,12 +16,12 @@ public class Settings : Object {
         tray_blink_new_message_ = col_to_bool_or_default("tray_blink_new_message", true);
         mute_sounds_ = col_to_bool_or_default("mute_sounds", false);
         buddy_list_font_family_ = col_to_string_or_default("buddy_list_font_family", "");
-        buddy_list_font_size_ = col_to_int_or_default("buddy_list_font_size", 0);
+        buddy_list_font_size_ = col_to_int_or_default("buddy_list_font_size", 16);
         chatbox_font_family_ = col_to_string_or_default("chatbox_font_family", "");
-        chatbox_font_size_ = col_to_int_or_default("chatbox_font_size", 0);
+        chatbox_font_size_ = col_to_int_or_default("chatbox_font_size", 15);
         backup_enabled_ = col_to_bool_or_default("backup_enabled", false);
         backup_interval_days_ = col_to_int_or_default("backup_interval_days", 7);
-        backup_retention_count_ = col_to_int_or_default("backup_retention_count", 5);
+        backup_retention_count_ = col_to_int_or_default("backup_retention_count", 6);
         backup_dir_ = col_to_string_or_default("backup_dir", "");
         history_logs_dir_ = col_to_string_or_default("history_logs_dir", "");
         backup_include_files_ = col_to_bool_or_default("backup_include_files", true);
@@ -39,33 +39,33 @@ public class Settings : Object {
         sound_when_focused_ = col_to_bool_or_default("sound_when_focused", false);
         omemo_auto_fallback_ = col_to_bool_or_default("omemo_auto_fallback", true);
         hide_offline_buddies_ = col_to_bool_or_default("hide_offline_buddies", false);
-        chatbox_message_spacing_ = col_to_int_or_default("chatbox_message_spacing", 2);
-        chatbox_message_style_ = normalize_chatbox_message_style(col_to_string_or_default("chatbox_message_style", "pidgin"));
-        chatbox_bubble_meta_font_size_ = col_to_int_or_default("chatbox_bubble_meta_font_size", 9).clamp(6, 20);
-        chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 0);
+        chatbox_message_spacing_ = col_to_int_or_default("chatbox_message_spacing", 4);
+        chatbox_message_style_ = normalize_chatbox_message_style(col_to_string_or_default("chatbox_message_style", "line_bubble"));
+        chatbox_bubble_meta_font_size_ = col_to_int_or_default("chatbox_bubble_meta_font_size", 10).clamp(6, 20);
+        chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 2);
         ui_classic_3d_ = col_to_bool_or_default("ui_classic_3d", true);
         hotkey_chatbox_ = col_to_string_or_default("hotkey_chatbox", "<Super>p");
         hotkey_buddy_list_ = col_to_string_or_default("hotkey_buddy_list", "<Super>b");
         notif_custom_popup_ = col_to_bool_or_default("notif_custom_popup", true);
-        notif_bg_color_ = col_to_string_or_default("notif_bg_color", "#2b303a");
-        notif_bg_opacity_ = col_to_int_or_default("notif_bg_opacity", 90).clamp(15, 100);
+        notif_bg_color_ = col_to_string_or_default("notif_bg_color", "#fffde1");
+        notif_bg_opacity_ = col_to_int_or_default("notif_bg_opacity", 89).clamp(15, 100);
         notif_font_family_ = col_to_string_or_default("notif_font_family", "");
-        int loaded_notif_size = col_to_int_or_default("notif_font_size", 0);
+        int loaded_notif_size = col_to_int_or_default("notif_font_size", 11);
         notif_font_size_ = loaded_notif_size <= 0 ? 0 : loaded_notif_size.clamp(8, 32);
         notif_max_count_ = col_to_int_or_default("notif_max_count", 3).clamp(1, 10);
         notif_duration_sec_ = col_to_int_or_default("notif_duration_sec", 6).clamp(1, 60);
-        notif_position_ = normalize_notif_position(col_to_string_or_default("notif_position", "bottom-right"));
+        notif_position_ = normalize_notif_position(col_to_string_or_default("notif_position", "top-right"));
         notif_monitor_ = col_to_string_or_default("notif_monitor", "");
         buddy_list_bg_color_ = col_to_string_or_default("buddy_list_bg_color", "");
         buddy_list_opacity_ = col_to_int_or_default("buddy_list_opacity", 100).clamp(20, 100);
         chatbox_bg_color_ = col_to_string_or_default("chatbox_bg_color", "");
         chatbox_opacity_ = col_to_int_or_default("chatbox_opacity", 100).clamp(20, 100);
         chatbox_input_bg_color_ = col_to_string_or_default("chatbox_input_bg_color", "");
-        chatbox_input_opacity_ = col_to_int_or_default("chatbox_input_opacity", 100).clamp(20, 100);
-        chatbox_input_rows_ = col_to_int_or_default("chatbox_input_rows", 1).clamp(1, 10);
+        chatbox_input_opacity_ = col_to_int_or_default("chatbox_input_opacity", 90).clamp(20, 100);
+        chatbox_input_rows_ = col_to_int_or_default("chatbox_input_rows", 2).clamp(1, 10);
         custom_emoji_dir_ = col_to_string_or_default("custom_emoji_dir", "");
         custom_emoji_recent_ = col_to_string_or_default("custom_emoji_recent", "");
-        custom_emoji_preview_size_ = col_to_int_or_default("custom_emoji_preview_size", 64).clamp(40, 160);
+        custom_emoji_preview_size_ = col_to_int_or_default("custom_emoji_preview_size", 128).clamp(40, 160);
     }
 
     private bool col_to_bool_or_default(string key, bool def) {
@@ -361,10 +361,10 @@ public class Settings : Object {
     }
 
     public static string normalize_chatbox_message_style(string? raw) {
-        if (raw != null && raw.strip().down() == "line_bubble") {
-            return "line_bubble";
+        if (raw != null && raw.strip().down() == "pidgin") {
+            return "pidgin";
         }
-        return "pidgin";
+        return "line_bubble";
     }
 
     private string chatbox_message_style_;
@@ -427,7 +427,7 @@ public class Settings : Object {
     public string notif_bg_color {
         get { return notif_bg_color_; }
         set {
-            string v = (value != null && value.strip().length > 0) ? value.strip() : "#2b303a";
+            string v = (value != null && value.strip().length > 0) ? value.strip() : "#fffde1";
             upsert_setting("notif_bg_color", v);
             notif_bg_color_ = v;
         }
@@ -474,7 +474,7 @@ public class Settings : Object {
     }
 
     public static string normalize_notif_position(string? raw) {
-        if (raw == null) return "bottom-right";
+        if (raw == null) return "top-right";
         switch (raw.strip().down()) {
             case "top-left":
             case "top-center":
@@ -484,7 +484,7 @@ public class Settings : Object {
             case "bottom-right":
                 return raw.strip().down();
             default:
-                return "bottom-right";
+                return "top-right";
         }
     }
 

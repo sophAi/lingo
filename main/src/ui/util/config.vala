@@ -13,8 +13,8 @@ public class Config : Object {
         this.db = db;
 
         window_maximize = col_to_bool_or_default("window_maximized", false);
-        window_width = col_to_int_or_default("window_width", 1200);
-        window_height = col_to_int_or_default("window_height", 700);
+        window_width = col_to_int_or_default("window_width", 600);
+        window_height = col_to_int_or_default("window_height", 480);
     }
 
     private bool window_maximize_;

@@ -220,9 +220,9 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
         return;
     }
 
-    const char *pos = (position != NULL && position[0] != '\0') ? position : "bottom-right";
+    const char *pos = (position != NULL && position[0] != '\0') ? position : "top-right";
     int x = workarea.x + workarea.width - logical_width - margin;
-    int y = workarea.y + workarea.height - logical_height - margin;
+    int y = workarea.y + margin;
 
     if (g_strcmp0(pos, "top-left") == 0) {
         x = workarea.x + margin;
@@ -238,6 +238,9 @@ G_GNUC_BEGIN_IGNORE_DEPRECATIONS
         y = workarea.y + workarea.height - logical_height - margin;
     } else if (g_strcmp0(pos, "bottom-center") == 0) {
         x = workarea.x + (workarea.width - logical_width) / 2;
+        y = workarea.y + workarea.height - logical_height - margin;
+    } else if (g_strcmp0(pos, "bottom-right") == 0) {
+        x = workarea.x + workarea.width - logical_width - margin;
         y = workarea.y + workarea.height - logical_height - margin;
     }
 

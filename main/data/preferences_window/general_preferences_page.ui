@@ -294,7 +294,7 @@
         <child>
           <object class="AdwActionRow" id="custom_emoji_preview_size_row">
             <property name="title">表情包預覽大小</property>
-            <property name="subtitle">調整表情面板中自訂表情包的預覽圖案尺寸（預設：中 64px）</property>
+            <property name="subtitle">調整表情面板中自訂表情包的預覽圖案尺寸（預設：極大 128px）</property>
             <child type="suffix">
               <object class="GtkDropDown" id="custom_emoji_preview_size_dropdown">
                 <property name="valign">center</property>
@@ -514,7 +514,7 @@
         <child>
           <object class="AdwActionRow" id="chatbox_bubble_meta_font_size_row">
             <property name="title">LINE 氣泡已讀／時間字體大小 (pt)</property>
-            <property name="subtitle">調整 LINE 風格氣泡旁「已讀」、時間與群組發言者等灰字大小（範圍 6–20 pt，預設 9 pt）</property>
+            <property name="subtitle">調整 LINE 風格氣泡旁「已讀」、時間與群組發言者等灰字大小（範圍 6–20 pt，預設 10 pt）</property>
             <property name="activatable-widget">chatbox_bubble_meta_font_size_spin</property>
             <child type="suffix">
               <object class="GtkSpinButton" id="chatbox_bubble_meta_font_size_spin">
@@ -613,7 +613,7 @@
         <child>
           <object class="AdwActionRow">
             <property name="title">對話框垂直間距 (px)</property>
-            <property name="subtitle">調整對話訊息之間的上下間距（範圍 0–24 px，預設 2 px）</property>
+            <property name="subtitle">調整對話訊息之間的上下間距（範圍 0–24 px，預設 4 px）</property>
             <property name="activatable-widget">chatbox_message_spacing_spin</property>
             <child type="suffix">
               <object class="GtkSpinButton" id="chatbox_message_spacing_spin">
@@ -807,7 +807,7 @@
         <child>
           <object class="AdwActionRow" id="chatbox_input_rows_row">
             <property name="title">對話輸入框高度 (行數)</property>
-            <property name="subtitle">設定輸入框的最小顯示行數（範圍 1–10 行，預設 1 行）</property>
+            <property name="subtitle">設定輸入框的最小顯示行數（範圍 1–10 行，預設 2 行）</property>
             <property name="activatable-widget">chatbox_input_rows_spin</property>
             <child type="suffix">
               <object class="GtkSpinButton" id="chatbox_input_rows_spin">

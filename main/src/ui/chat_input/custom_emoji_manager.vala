@@ -156,7 +156,7 @@ public class CustomEmojiManager : Object {
         if (settings != null) {
             return settings.custom_emoji_preview_size.clamp(40, 160);
         }
-        return 64;
+        return 128;
     }
 
     public void ensure_effective_dir() {

@@ -5,18 +5,18 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public bool send_marker { get; set; }
     public bool notifications { get; set; }
     public bool notif_custom_popup { get; set; default = true; }
-    public string notif_bg_color { get; set; default = "#2b303a"; }
-    public int notif_bg_opacity { get; set; default = 90; }
+    public string notif_bg_color { get; set; default = "#fffde1"; }
+    public int notif_bg_opacity { get; set; default = 89; }
     public string notif_font_family { get; set; default = ""; }
-    public int notif_font_size { get; set; default = 0; }
+    public int notif_font_size { get; set; default = 11; }
     public int notif_max_count { get; set; default = 3; }
     public int notif_duration_sec { get; set; default = 6; }
-    public string notif_position { get; set; default = "bottom-right"; }
+    public string notif_position { get; set; default = "top-right"; }
     public string notif_monitor { get; set; default = ""; }
     public CustomPopupNotifier? custom_notifier { get; set; }
     public bool convert_emojis { get; set; }
     public string custom_emoji_dir { get; set; default = ""; }
-    public int custom_emoji_preview_size { get; set; default = 64; }
+    public int custom_emoji_preview_size { get; set; default = 128; }
     public CustomEmojiManager? custom_emoji_manager { get; set; }
     public bool tray_icon { get; set; }
     public bool tray_blink_new_message { get; set; }
@@ -32,23 +32,23 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public string hotkey_buddy_list { get; set; default = "<Super>b"; }
     public GlobalHotkeyManager? hotkey_manager { get; set; }
     public string buddy_list_font_family { get; set; default = ""; }
-    public int buddy_list_font_size { get; set; default = 0; }
+    public int buddy_list_font_size { get; set; default = 16; }
     public string chatbox_font_family { get; set; default = ""; }
-    public int chatbox_font_size { get; set; default = 0; }
-    public int chatbox_message_spacing { get; set; default = 2; }
-    public string chatbox_message_style { get; set; default = "pidgin"; }
-    public int chatbox_bubble_meta_font_size { get; set; default = 9; }
-    public int chatbox_display_days { get; set; default = 0; }
+    public int chatbox_font_size { get; set; default = 15; }
+    public int chatbox_message_spacing { get; set; default = 4; }
+    public string chatbox_message_style { get; set; default = "line_bubble"; }
+    public int chatbox_bubble_meta_font_size { get; set; default = 10; }
+    public int chatbox_display_days { get; set; default = 2; }
     public string buddy_list_bg_color { get; set; default = ""; }
     public int buddy_list_opacity { get; set; default = 100; }
     public string chatbox_bg_color { get; set; default = ""; }
     public int chatbox_opacity { get; set; default = 100; }
     public string chatbox_input_bg_color { get; set; default = ""; }
-    public int chatbox_input_opacity { get; set; default = 100; }
-    public int chatbox_input_rows { get; set; default = 1; }
+    public int chatbox_input_opacity { get; set; default = 90; }
+    public int chatbox_input_rows { get; set; default = 2; }
     public bool backup_enabled { get; set; default = false; }
     public int backup_interval_days { get; set; default = 7; }
-    public int backup_retention_count { get; set; default = 5; }
+    public int backup_retention_count { get; set; default = 6; }
     public string backup_dir { get; set; default = ""; }
     public string history_logs_dir { get; set; default = ""; }
     public bool backup_include_files { get; set; default = true; }
@@ -203,11 +203,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private const int[] CUSTOM_EMOJI_PREVIEW_SIZES = { 48, 64, 80, 96, 112, 128 };
     private const string[] CUSTOM_EMOJI_PREVIEW_SIZE_LABELS = {
         "小 (48px)",
-        "中 (64px，預設)",
+        "中 (64px)",
         "大 (80px)",
         "特大 (96px)",
         "超大 (112px)",
-        "極大 (128px)"
+        "極大 (128px，預設)"
     };
 
     construct {
@@ -234,12 +234,12 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             }
         });
 
-        notif_swatch_rgba.parse("#2b303a");
+        notif_swatch_rgba.parse("#fffde1");
         setup_color_swatch_button(notif_bg_color_button, out notif_swatch_area, () => notif_swatch_rgba);
-        var opacity_adj = new Adjustment(90, 15, 100, 1, 5, 0);
+        var opacity_adj = new Adjustment(89, 15, 100, 1, 5, 0);
         notif_bg_opacity_scale.adjustment = opacity_adj;
         notif_bg_opacity_spin.adjustment = opacity_adj;
-        notif_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
+        notif_font_size_spin.adjustment = new Adjustment(11, 0, 32, 1, 2, 0);
         notif_max_count_spin.adjustment = new Adjustment(3, 1, 10, 1, 1, 0);
         notif_duration_sec_spin.adjustment = new Adjustment(6, 1, 60, 1, 5, 0);
 
@@ -256,8 +256,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
 
         notif_style_reset_button.clicked.connect(() => {
             if (model == null) return;
-            model.notif_bg_color = "#2b303a";
-            model.notif_bg_opacity = 90;
+            model.notif_bg_color = "#fffde1";
+            model.notif_bg_opacity = 89;
             sync_notif_widgets_from_model();
         });
 
@@ -283,7 +283,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         notif_font_reset_button.clicked.connect(() => {
             if (model == null) return;
             model.notif_font_family = "";
-            model.notif_font_size = 0;
+            model.notif_font_size = 11;
             sync_notif_widgets_from_model();
         });
 
@@ -324,12 +324,12 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             model.chatbox_message_style = (chatbox_message_style_dropdown.selected == 1) ? "line_bubble" : "pidgin";
         });
 
-        buddy_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
-        chatbox_font_size_spin.adjustment = new Adjustment(0, 0, 32, 1, 2, 0);
-        chatbox_bubble_meta_font_size_spin.adjustment = new Adjustment(9, 6, 20, 1, 2, 0);
-        chatbox_message_spacing_spin.adjustment = new Adjustment(2, 0, 24, 1, 2, 0);
-        chatbox_display_days_spin.adjustment = new Adjustment(0, 0, 3650, 1, 7, 0);
-        chatbox_input_rows_spin.adjustment = new Adjustment(1, 1, 10, 1, 1, 0);
+        buddy_font_size_spin.adjustment = new Adjustment(16, 0, 32, 1, 2, 0);
+        chatbox_font_size_spin.adjustment = new Adjustment(15, 0, 32, 1, 2, 0);
+        chatbox_bubble_meta_font_size_spin.adjustment = new Adjustment(10, 6, 20, 1, 2, 0);
+        chatbox_message_spacing_spin.adjustment = new Adjustment(4, 0, 24, 1, 2, 0);
+        chatbox_display_days_spin.adjustment = new Adjustment(2, 0, 3650, 1, 7, 0);
+        chatbox_input_rows_spin.adjustment = new Adjustment(2, 1, 10, 1, 1, 0);
 
         buddy_swatch_rgba.parse("#ffffff");
         setup_color_swatch_button(buddy_bg_color_button, out buddy_swatch_area, () => buddy_swatch_rgba);
@@ -345,7 +345,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
 
         chatbox_input_swatch_rgba.parse("#ffffff");
         setup_color_swatch_button(chatbox_input_bg_color_button, out chatbox_input_swatch_area, () => chatbox_input_swatch_rgba);
-        var input_op_adj = new Adjustment(100, 20, 100, 1, 5, 0);
+        var input_op_adj = new Adjustment(90, 20, 100, 1, 5, 0);
         chatbox_input_opacity_scale.adjustment = input_op_adj;
         chatbox_input_opacity_spin.adjustment = input_op_adj;
 
@@ -399,11 +399,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         chatbox_input_bg_reset_button.clicked.connect(() => {
             if (model == null) return;
             model.chatbox_input_bg_color = "";
-            model.chatbox_input_opacity = 100;
+            model.chatbox_input_opacity = 90;
             sync_appearance_widgets_from_model();
         });
         backup_interval_spin.adjustment = new Adjustment(7, 1, 365, 1, 7, 0);
-        backup_retention_spin.adjustment = new Adjustment(5, 1, 100, 1, 5, 0);
+        backup_retention_spin.adjustment = new Adjustment(6, 1, 100, 1, 5, 0);
         cleanup_retention_spin.adjustment = new Adjustment(90, 1, 3650, 1, 30, 0);
 
         buddy_font_dropdown.notify["selected"].connect(() => {
@@ -447,15 +447,15 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         buddy_font_reset_button.clicked.connect(() => {
             if (model == null) return;
             model.buddy_list_font_family = "";
-            model.buddy_list_font_size = 0;
+            model.buddy_list_font_size = 16;
             sync_font_widgets_from_model();
         });
 
         chatbox_font_reset_button.clicked.connect(() => {
             if (model == null) return;
             model.chatbox_font_family = "";
-            model.chatbox_font_size = 0;
-            model.chatbox_message_spacing = 2;
+            model.chatbox_font_size = 15;
+            model.chatbox_message_spacing = 4;
             sync_font_widgets_from_model();
         });
 
@@ -695,7 +695,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         for (int i = 0; i < NOTIF_POS_KEYS.length; i++) {
             if (NOTIF_POS_KEYS[i] == target) return (uint) i;
         }
-        return 0;
+        return 1;
     }
 
     private uint index_for_notif_monitor(string? mon) {
@@ -884,7 +884,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         updating_notif_ui = true;
         Gdk.RGBA rgba = Gdk.RGBA();
         if (!rgba.parse(model.notif_bg_color.strip())) {
-            rgba.parse("#2b303a");
+            rgba.parse("#fffde1");
         }
         rgba.alpha = 1.0f;
         notif_swatch_rgba = rgba;
@@ -948,7 +948,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     }
 
     private static uint index_for_custom_emoji_preview_size(int sz) {
-        uint best_idx = 1;
+        uint best_idx = 5;
         int best_diff = int.MAX;
         for (int i = 0; i < CUSTOM_EMOJI_PREVIEW_SIZES.length; i++) {
             int diff = (CUSTOM_EMOJI_PREVIEW_SIZES[i] - sz).abs();
@@ -964,7 +964,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         if (idx < CUSTOM_EMOJI_PREVIEW_SIZES.length) {
             return CUSTOM_EMOJI_PREVIEW_SIZES[idx];
         }
-        return 64;
+        return 128;
     }
 
     private void sync_message_style_from_model() {

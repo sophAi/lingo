@@ -107,7 +107,7 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
     public static string build_popup_css(string bg_hex, int opacity_pct, string font_family, int font_size) {
         Gdk.RGBA rgba = Gdk.RGBA();
         if (!rgba.parse(bg_hex.strip())) {
-            rgba.parse("#2b303a");
+            rgba.parse("#fffde1");
         }
         int r = (int) Math.round(rgba.red.clamp(0.0f, 1.0f) * 255.0f);
         int g = (int) Math.round(rgba.green.clamp(0.0f, 1.0f) * 255.0f);
@@ -233,10 +233,10 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
 
     private void apply_popup_css() {
         if (popup_css_provider == null) return;
-        string bg = settings != null ? settings.notif_bg_color : "#2b303a";
-        int opacity = settings != null ? settings.notif_bg_opacity : 90;
+        string bg = settings != null ? settings.notif_bg_color : "#fffde1";
+        int opacity = settings != null ? settings.notif_bg_opacity : 89;
         string family = settings != null ? settings.notif_font_family : "";
-        int size = settings != null ? settings.notif_font_size : 0;
+        int size = settings != null ? settings.notif_font_size : 11;
         popup_css_provider.load_from_string(build_popup_css(bg, opacity, family, size));
     }
 
@@ -328,7 +328,7 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
             int h = int.max(64, nat_h + 12);
 
             popup_window.set_default_size(w, h);
-            string pos = settings != null ? settings.notif_position : "bottom-right";
+            string pos = settings != null ? settings.notif_position : "top-right";
             string mon = settings != null ? settings.notif_monitor : "";
             lingo_x11_position_notification_window(popup_window, w, h, 16, pos, mon);
             return Source.REMOVE;
@@ -849,19 +849,19 @@ public class Dino.Ui.CustomPopupNotifier : NotificationProvider, Object {
             case "top-right": return "右上角";
             case "bottom-left": return "左下角";
             case "bottom-center": return "下方置中";
-            case "bottom-right":
+            case "bottom-right": return "右下角";
             default:
-                return "右下角";
+                return "右上角";
         }
     }
 
     public void show_preview_notification() {
         preview_counter++;
-        string bg = settings != null ? settings.notif_bg_color : "#2b303a";
-        int opacity = settings != null ? settings.notif_bg_opacity : 90;
+        string bg = settings != null ? settings.notif_bg_color : "#fffde1";
+        int opacity = settings != null ? settings.notif_bg_opacity : 89;
         int max_count = settings != null ? settings.notif_max_count : 3;
         int duration = settings != null ? settings.notif_duration_sec : 6;
-        string pos_label = describe_position(settings != null ? settings.notif_position : "bottom-right");
+        string pos_label = describe_position(settings != null ? settings.notif_position : "top-right");
         string title = "Lingo 通知快顯預覽 #%d".printf(preview_counter);
         string body = "位置 %s / 背景 %s / 不透明度 %d%% / 最多 %d 筆 / %d 秒後關閉".printf(pos_label, bg, opacity, max_count, duration);
 
