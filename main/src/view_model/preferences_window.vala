@@ -112,6 +112,7 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("notifications", general_page, "notifications", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("convert-utf8-smileys", general_page, "convert-emojis", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("tray-icon", general_page, "tray-icon", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("start-minimized-to-tray", general_page, "start-minimized-to-tray", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("tray-blink-new-message", general_page, "tray-blink-new-message", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("mute-sounds", general_page, "mute-sounds", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("ui-classic-3d", general_page, "ui-classic-3d", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);

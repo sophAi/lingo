@@ -19,6 +19,7 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public int custom_emoji_preview_size { get; set; default = 128; }
     public CustomEmojiManager? custom_emoji_manager { get; set; }
     public bool tray_icon { get; set; }
+    public bool start_minimized_to_tray { get; set; default = true; }
     public bool tray_blink_new_message { get; set; }
     public bool mute_sounds { get; set; }
     public bool sound_new_message { get; set; default = true; }
@@ -95,6 +96,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned DropDown custom_emoji_preview_size_dropdown;
     [GtkChild] private unowned Button custom_emoji_optimize_button;
     [GtkChild] private unowned Switch tray_icon_switch;
+    [GtkChild] private unowned Adw.ActionRow start_minimized_to_tray_row;
+    [GtkChild] private unowned Switch start_minimized_to_tray_switch;
     [GtkChild] private unowned Switch tray_blink_switch;
     [GtkChild] private unowned Switch mute_sounds_switch;
     [GtkChild] private unowned Switch sound_new_message_switch;
@@ -1030,6 +1033,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 model.bind_property("notif-duration-sec", notif_duration_sec_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("convert-emojis", emoji_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("tray-icon", tray_icon_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("start-minimized-to-tray", start_minimized_to_tray_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("tray-blink-new-message", tray_blink_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("mute-sounds", mute_sounds_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("sound-new-message", sound_new_message_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
@@ -1063,6 +1067,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                     refresh_maintenance_labels();
                 } else if (pspec.name == "mute-sounds") {
                     update_sound_sensitivity();
+                } else if (pspec.name == "tray-icon") {
+                    update_tray_sensitivity();
                 } else if (pspec.name == "hotkey-chatbox" || pspec.name == "hotkey-buddy-list") {
                     refresh_hotkey_widgets();
                 } else if (pspec.name == "notif-custom-popup") {
@@ -1114,9 +1120,15 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             refresh_hotkey_widgets();
             update_busy_sensitivity();
             update_sound_sensitivity();
+            update_tray_sensitivity();
         } else {
             model_bindings = new Binding[0];
         }
+    }
+
+    private void update_tray_sensitivity() {
+        bool tray_on = (model != null && model.tray_icon);
+        start_minimized_to_tray_row.sensitive = tray_on;
     }
 
     private void update_sound_sensitivity() {

@@ -129,6 +129,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
 
         activate.connect(() => {
+            bool first_activate = (buddy_list_window == null);
             if (buddy_list_window == null) {
                 config = new Config(db);
 
@@ -287,6 +288,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                         }
                     }
                 });
+            }
+            if (first_activate && settings.start_minimized_to_tray && settings.tray_icon && tray_icon_manager != null && tray_icon_manager.is_active) {
+                buddy_list_window.set_visible(false);
+                return;
             }
             buddy_list_window.present();
         });

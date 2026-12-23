@@ -332,6 +332,18 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="start_minimized_to_tray_row">
+            <property name="title">啟動時縮小至系統匣 (不顯示好友清單)</property>
+            <property name="subtitle">啟動程式後直接常駐於 MATE Panel 圖示，不主動顯示好友清單（需啟用系統匣圖示）</property>
+            <property name="activatable-widget">start_minimized_to_tray_switch</property>
+            <child type="suffix">
+              <object class="GtkSwitch" id="start_minimized_to_tray_switch">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <object class="AdwActionRow">
             <property name="title">有新訊息時閃動系統匣圖示</property>
             <property name="subtitle">有未讀訊息時閃爍 Pidgin 通知圖示</property>

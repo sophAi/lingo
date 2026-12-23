@@ -147,6 +147,9 @@ public class TrayIconManager : Object {
                 enable();
             } else {
                 disable();
+                if (app.buddy_list_window != null && !app.buddy_list_window.visible) {
+                    app.buddy_list_window.present();
+                }
             }
         });
         app.settings.notify["tray-blink-new-message"].connect(() => {

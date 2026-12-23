@@ -13,6 +13,7 @@ public class Settings : Object {
         convert_utf8_smileys_ = col_to_bool_or_default("convert_utf8_smileys", true);
         check_spelling = col_to_bool_or_default("check_spelling", true);
         tray_icon_ = col_to_bool_or_default("tray_icon", true);
+        start_minimized_to_tray_ = col_to_bool_or_default("start_minimized_to_tray", true);
         tray_blink_new_message_ = col_to_bool_or_default("tray_blink_new_message", true);
         mute_sounds_ = col_to_bool_or_default("mute_sounds", false);
         buddy_list_font_family_ = col_to_string_or_default("buddy_list_font_family", "");
@@ -166,6 +167,12 @@ public class Settings : Object {
                 .perform();
             tray_icon_ = value;
         }
+    }
+
+    private bool start_minimized_to_tray_;
+    public bool start_minimized_to_tray {
+        get { return start_minimized_to_tray_; }
+        set { upsert_setting("start_minimized_to_tray", value.to_string()); start_minimized_to_tray_ = value; }
     }
 
     private bool tray_blink_new_message_;
