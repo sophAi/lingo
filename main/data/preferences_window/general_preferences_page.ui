@@ -826,7 +826,7 @@
         <child>
           <object class="AdwActionRow" id="hotkey_chatbox_row">
             <property name="title">呼叫對話視窗 (Chatbox)</property>
-            <property name="subtitle">預設：&lt;Super&gt;p</property>
+            <property name="subtitle">預設：Super+P</property>
             <child type="suffix">
               <object class="GtkBox">
                 <property name="orientation">horizontal</property>
@@ -866,7 +866,7 @@
         <child>
           <object class="AdwActionRow" id="hotkey_buddy_list_row">
             <property name="title">呼叫好友清單視窗 (Buddy List)</property>
-            <property name="subtitle">預設：&lt;Super&gt;b</property>
+            <property name="subtitle">預設：Super+B</property>
             <child type="suffix">
               <object class="GtkBox">
                 <property name="orientation">horizontal</property>

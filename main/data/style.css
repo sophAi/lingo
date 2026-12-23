@@ -721,3 +721,9 @@ window.lingo-bubble-mode .lingo-date-separator label {
     padding: 2px 12px;
     font-weight: 500;
 }
+
+@media (prefers-color-scheme: dark) {
+    .overlay-toolbar {
+        background-color: shade(@view_bg_color, 1.5);
+    }
+}

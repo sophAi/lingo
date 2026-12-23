@@ -242,8 +242,15 @@ window.lingo-classic-3d scrollbar slider {
     border: 1px solid #7d92aa;
     border-radius: 4px;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    margin: 0;
+    padding: 0;
     min-width: 10px;
     min-height: 24px;
+}
+
+window.lingo-classic-3d scrollbar.horizontal slider {
+    min-width: 24px;
+    min-height: 10px;
 }
 
 window.lingo-classic-3d scrollbar slider:hover {
