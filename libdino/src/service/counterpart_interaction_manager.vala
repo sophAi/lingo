@@ -237,12 +237,18 @@ public class CounterpartInteractionManager : StreamInteractionModule, Object {
                         message.marked = Entities.Message.Marked.RECEIVED;
                         break;
                     case Xep.ChatMarkers.MARKER_DISPLAYED:
-                        // If we got a display marker, set all messages up to that message as read (if we know they've been received).
+                        // If we got a display marker, set all outgoing messages up to that message as read.
                         received_message_displayed(conversation.account, jid, message);
-                        Gee.List<Entities.Message> messages = stream_interactor.get_module(MessageStorage.IDENTITY).get_messages(conversation);
+                        Gee.List<Entities.Message> messages = stream_interactor.get_module(MessageStorage.IDENTITY).get_messages(conversation, 100);
                         foreach (Entities.Message m in messages) {
                             if (m.equals(message)) break;
-                            if (m.marked == Entities.Message.Marked.RECEIVED) m.marked = Entities.Message.Marked.READ;
+                            if (m.direction == Entities.Message.DIRECTION_SENT &&
+                                    (m.marked == Entities.Message.Marked.NONE ||
+                                     m.marked == Entities.Message.Marked.SENT ||
+                                     m.marked == Entities.Message.Marked.RECEIVED ||
+                                     m.marked == Entities.Message.Marked.ACKNOWLEDGED)) {
+                                m.marked = Entities.Message.Marked.READ;
+                            }
                         }
                         message.marked = Entities.Message.Marked.READ;
                         break;

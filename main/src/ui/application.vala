@@ -261,6 +261,8 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 settings.notify["buddy-list-bg-color"].connect(() => apply_window_appearance());
                 settings.notify["buddy-list-opacity"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-bg-color"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-bg-image"].connect(() => apply_window_appearance());
+                settings.notify["chatbox-bg-image-mode"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-opacity"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-input-bg-color"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-input-opacity"].connect(() => apply_window_appearance());
@@ -330,6 +332,9 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         LingoTheme.apply_window_class(win);
         if (settings.chatbox_message_style == "line_bubble") {
             win.add_css_class("lingo-bubble-mode");
+        }
+        if (has_valid_chatbox_bg_image()) {
+            win.add_css_class("lingo-has-bg-image");
         }
         win.opacity = settings.chatbox_opacity.clamp(20, 100) / 100.0;
         ctrl.set_window(win);
@@ -723,6 +728,11 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         return last_appearance_css;
     }
 
+    private bool has_valid_chatbox_bg_image() {
+        string p = settings.chatbox_bg_image.strip();
+        return p.length > 0 && FileUtils.test(p, FileTest.IS_REGULAR);
+    }
+
     private void apply_window_appearance() {
         if (buddy_list_window != null) {
             buddy_list_window.opacity = settings.buddy_list_opacity.clamp(20, 100) / 100.0;
@@ -782,16 +792,72 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         }
 
         bool bubble_mode = (settings.chatbox_message_style == "line_bubble");
+        bool has_bg_img = has_valid_chatbox_bg_image();
         foreach (MainWindow w in chat_windows.values) {
             if (bubble_mode) {
                 w.add_css_class("lingo-bubble-mode");
             } else {
                 w.remove_css_class("lingo-bubble-mode");
             }
+            if (has_bg_img) {
+                w.add_css_class("lingo-has-bg-image");
+            } else {
+                w.remove_css_class("lingo-has-bg-image");
+            }
         }
 
         string chat_bg = settings.chatbox_bg_color.strip();
-        if (chat_bg.length > 0) {
+        if (has_bg_img) {
+            string bg_path = settings.chatbox_bg_image.strip();
+            string bg_uri = File.new_for_path(bg_path).get_uri();
+            string bg_mode = Dino.Entities.Settings.normalize_chatbox_bg_image_mode(settings.chatbox_bg_image_mode);
+            string size_rule = "cover";
+            string repeat_rule = "no-repeat";
+            if (bg_mode == "contain") {
+                size_rule = "contain";
+                repeat_rule = "no-repeat";
+            } else if (bg_mode == "repeat") {
+                size_rule = "auto";
+                repeat_rule = "repeat";
+            }
+            string fallback_bg = "";
+            if (chat_bg.length > 0) {
+                Gdk.RGBA fb_rgba = Gdk.RGBA();
+                if (fb_rgba.parse(chat_bg)) {
+                    fallback_bg = @"    background-color: $(CustomPopupNotifier.format_rgba_hex(fb_rgba));\n";
+                }
+            } else if (bubble_mode) {
+                fallback_bg = "    background-color: #d8e4f0;\n";
+            }
+            css.append_printf(
+                "window.lingo-chat-window.lingo-has-bg-image .lingo-conversation-area {\n" +
+                "%s" +
+                "    background-image: url(\"%s\");\n" +
+                "    background-position: center;\n" +
+                "    background-size: %s;\n" +
+                "    background-repeat: %s;\n" +
+                "}\n" +
+                "window.lingo-chat-window.lingo-has-bg-image .lingo-conversation-area scrolledwindow,\n" +
+                "window.lingo-chat-window.lingo-has-bg-image .lingo-conversation-area scrolledwindow > viewport {\n" +
+                "    background-color: transparent;\n" +
+                "    background-image: none;\n" +
+                "}\n",
+                fallback_bg, escape_css_string(bg_uri), size_rule, repeat_rule
+            );
+            if (chat_bg.length > 0) {
+                Gdk.RGBA rgba = Gdk.RGBA();
+                if (rgba.parse(chat_bg)) {
+                    double lum = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue;
+                    string fg = (lum < 0.55) ? "#f0f3f7" : "#1c1e21";
+                    css.append_printf(
+                        "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box label {\n" +
+                        "    color: %s;\n" +
+                        "}\n",
+                        fg
+                    );
+                }
+            }
+        } else if (chat_bg.length > 0) {
             Gdk.RGBA rgba = Gdk.RGBA();
             if (rgba.parse(chat_bg)) {
                 string hex = CustomPopupNotifier.format_rgba_hex(rgba);

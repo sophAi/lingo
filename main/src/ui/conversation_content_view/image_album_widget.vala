@@ -16,6 +16,7 @@ public class ImageAlbumWidget : Box {
     private Grid grid = new Grid() { row_spacing = 4, column_spacing = 4 };
     private Gee.List<ulong> transfer_signal_ids = new ArrayList<ulong>();
     private Gee.List<FileTransfer> bound_transfers = new ArrayList<FileTransfer>();
+    private HashMap<Widget, int> tile_index_map = new HashMap<Widget, int>();
 
     public ImageAlbumWidget(Gee.List<FileTransfer> initial_transfers, StreamInteractor stream_interactor) {
         Object(orientation: Orientation.VERTICAL, spacing: 4);
@@ -73,6 +74,7 @@ public class ImageAlbumWidget : Box {
     }
 
     private void rebuild_grid() {
+        tile_index_map.clear();
         Widget? child = grid.get_first_child();
         while (child != null) {
             Widget? next = child.get_next_sibling();
@@ -88,8 +90,70 @@ public class ImageAlbumWidget : Box {
             int tile_idx = i;
             FileTransfer ft = transfers[i];
             Widget tile = build_tile(ft, tile_idx);
+            tile_index_map[tile] = tile_idx;
             grid.attach(tile, i % cols, i / cols, 1, 1);
         }
+    }
+
+    public int find_tile_index_for_widget(Widget? w) {
+        Widget? cur = w;
+        while (cur != null && cur != this) {
+            if (tile_index_map.has_key(cur)) {
+                return tile_index_map[cur];
+            }
+            cur = cur.get_parent();
+        }
+        return -1;
+    }
+
+    public FileTransfer? get_transfer_at(int idx) {
+        if (idx >= 0 && idx < transfers.size) {
+            return transfers[idx];
+        }
+        return null;
+    }
+
+    public void open_lightbox_at(int idx) {
+        open_lightbox(idx);
+    }
+
+    public void open_transfer_file(FileTransfer ft) {
+        File? f = ft.get_file();
+        if (f == null) return;
+        try {
+            AppInfo.launch_default_for_uri(f.get_uri(), null);
+        } catch (GLib.Error err) {
+            warning("Failed to open %s - %s", f.get_uri(), err.message);
+        }
+    }
+
+    public void save_transfer_file_as(FileTransfer ft) {
+        File? f = ft.get_file();
+        if (f == null) return;
+        var save_dialog = new FileChooserNative(_("Save as…"), this.get_root() as Gtk.Window, FileChooserAction.SAVE, null, null);
+        save_dialog.set_modal(true);
+        save_dialog.set_current_name(ft.file_name);
+
+        save_dialog.response.connect((response) => {
+            if (response == ResponseType.ACCEPT && save_dialog.get_file() != null) {
+                try {
+                    GLib.File.new_for_uri(f.get_uri()).copy(save_dialog.get_file(), GLib.FileCopyFlags.OVERWRITE, null);
+                } catch (GLib.Error err) {
+                    warning("Failed copy file %s - %s", f.get_uri(), err.message);
+                }
+            }
+            save_dialog.destroy();
+        });
+
+        save_dialog.show();
+    }
+
+    public void download_transfer(FileTransfer ft) {
+        stream_interactor.get_module(FileManager.IDENTITY).download_file.begin(ft);
+    }
+
+    public void cancel_transfer(FileTransfer ft) {
+        ft.cancellable.cancel();
     }
 
     private delegate void RefreshTileFunc();

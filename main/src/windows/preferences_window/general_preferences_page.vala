@@ -43,6 +43,8 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public string buddy_list_bg_color { get; set; default = ""; }
     public int buddy_list_opacity { get; set; default = 100; }
     public string chatbox_bg_color { get; set; default = ""; }
+    public string chatbox_bg_image { get; set; default = ""; }
+    public string chatbox_bg_image_mode { get; set; default = "cover"; }
     public int chatbox_opacity { get; set; default = 100; }
     public string chatbox_input_bg_color { get; set; default = ""; }
     public int chatbox_input_opacity { get; set; default = 90; }
@@ -130,6 +132,11 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Button chatbox_bg_reset_button;
     [GtkChild] private unowned Scale chatbox_opacity_scale;
     [GtkChild] private unowned SpinButton chatbox_opacity_spin;
+    [GtkChild] private unowned Adw.ActionRow chatbox_bg_image_row;
+    [GtkChild] private unowned Button chatbox_bg_image_choose_button;
+    [GtkChild] private unowned Button chatbox_bg_image_reset_button;
+    [GtkChild] private unowned Adw.ActionRow chatbox_bg_image_mode_row;
+    [GtkChild] private unowned DropDown chatbox_bg_image_mode_dropdown;
     [GtkChild] private unowned Adw.ActionRow chatbox_input_bg_color_row;
     [GtkChild] private unowned Button chatbox_input_bg_color_button;
     [GtkChild] private unowned Button chatbox_input_bg_reset_button;
@@ -203,6 +210,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private Gee.ArrayList<string> monitor_keys = new Gee.ArrayList<string>();
     private const string[] NOTIF_POS_KEYS = { "bottom-right", "top-right", "bottom-left", "top-left", "top-center", "bottom-center" };
     private const string[] NOTIF_POS_LABELS = { "右下角", "右上角", "左下角", "左上角", "上方置中", "下方置中" };
+    private const string[] BG_IMAGE_MODE_KEYS = { "cover", "contain", "repeat" };
+    private const string[] BG_IMAGE_MODE_LABELS = { "滿版填滿", "完整置中", "磁磚平鋪" };
     private const int[] CUSTOM_EMOJI_PREVIEW_SIZES = { 48, 64, 80, 96, 112, 128 };
     private const string[] CUSTOM_EMOJI_PREVIEW_SIZE_LABELS = {
         "小 (48px)",
@@ -385,6 +394,21 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             if (model == null) return;
             model.chatbox_bg_color = "";
             model.chatbox_opacity = 100;
+            sync_appearance_widgets_from_model();
+        });
+
+        chatbox_bg_image_mode_dropdown.model = new StringList(BG_IMAGE_MODE_LABELS);
+        chatbox_bg_image_mode_dropdown.notify["selected"].connect(() => {
+            if (updating_appearance_ui || model == null) return;
+            uint sel = chatbox_bg_image_mode_dropdown.selected;
+            if (sel < BG_IMAGE_MODE_KEYS.length) {
+                model.chatbox_bg_image_mode = BG_IMAGE_MODE_KEYS[sel];
+            }
+        });
+        chatbox_bg_image_choose_button.clicked.connect(on_choose_chatbox_bg_image);
+        chatbox_bg_image_reset_button.clicked.connect(() => {
+            if (model == null) return;
+            model.chatbox_bg_image = "";
             sync_appearance_widgets_from_model();
         });
 
@@ -902,12 +926,77 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         updating_notif_ui = false;
     }
 
+    private void on_choose_chatbox_bg_image() {
+        if (model == null) return;
+        var dialog = new FileDialog() {
+            title = "選擇對話框背景圖案"
+        };
+        var filter = new FileFilter();
+        filter.name = "圖片檔案 (PNG, JPG, WebP, GIF, BMP)";
+        filter.add_mime_type("image/png");
+        filter.add_mime_type("image/jpeg");
+        filter.add_mime_type("image/webp");
+        filter.add_mime_type("image/gif");
+        filter.add_mime_type("image/bmp");
+        var filters = new GLib.ListStore(typeof(FileFilter));
+        filters.append(filter);
+        dialog.filters = filters;
+        dialog.default_filter = filter;
+
+        string current_path = model.chatbox_bg_image.strip();
+        if (current_path.length > 0) {
+            string parent_dir = Path.get_dirname(current_path);
+            if (FileUtils.test(parent_dir, FileTest.IS_DIR)) {
+                dialog.initial_folder = File.new_for_path(parent_dir);
+            }
+        }
+
+        Gtk.Window? parent_win = this.get_root() as Gtk.Window;
+        dialog.open.begin(parent_win, null, (obj, res) => {
+            try {
+                File? file = dialog.open.end(res);
+                if (file != null && model != null) {
+                    string? path = file.get_path();
+                    if (path != null && path.strip().length > 0) {
+                        model.chatbox_bg_image = path.strip();
+                        sync_appearance_widgets_from_model();
+                    }
+                }
+            } catch (Error e) {
+                if (!(e is Gtk.DialogError.DISMISSED)) {
+                    show_toast(@"無法選取背景圖片：$(e.message)");
+                }
+            }
+        });
+    }
+
+    private static uint index_for_bg_image_mode(string? mode) {
+        string norm = Dino.Entities.Settings.normalize_chatbox_bg_image_mode(mode);
+        for (int i = 0; i < BG_IMAGE_MODE_KEYS.length; i++) {
+            if (BG_IMAGE_MODE_KEYS[i] == norm) return (uint) i;
+        }
+        return 0;
+    }
+
     private void update_appearance_subtitles() {
         if (model == null) return;
         string b_col = model.buddy_list_bg_color.strip();
         buddy_bg_color_row.subtitle = (b_col.length > 0) ? @"自訂顏色：$b_col（文字將自動依明暗調整對比）" : "佈景主題預設";
         string c_col = model.chatbox_bg_color.strip();
         chatbox_bg_color_row.subtitle = (c_col.length > 0) ? @"自訂顏色：$c_col（文字將自動依明暗調整對比）" : "佈景主題預設";
+        string bg_img = model.chatbox_bg_image.strip();
+        if (bg_img.length == 0) {
+            chatbox_bg_image_row.subtitle = "無（使用背景顏色）";
+            chatbox_bg_image_mode_row.sensitive = false;
+        } else {
+            string base_name = Markup.escape_text(Path.get_basename(bg_img));
+            if (FileUtils.test(bg_img, FileTest.IS_REGULAR)) {
+                chatbox_bg_image_row.subtitle = base_name;
+            } else {
+                chatbox_bg_image_row.subtitle = @"$base_name（找不到檔案，將退回背景顏色）";
+            }
+            chatbox_bg_image_mode_row.sensitive = true;
+        }
         string in_col = model.chatbox_input_bg_color.strip();
         chatbox_input_bg_color_row.subtitle = (in_col.length > 0) ? @"自訂顏色：$in_col（文字將自動依明暗調整對比）" : "佈景主題預設";
     }
@@ -934,6 +1023,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         chatbox_swatch_rgba = c_rgba;
         if (chatbox_swatch_area != null) chatbox_swatch_area.queue_draw();
         chatbox_opacity_spin.value = model.chatbox_opacity.clamp(20, 100);
+        chatbox_bg_image_mode_dropdown.selected = index_for_bg_image_mode(model.chatbox_bg_image_mode);
 
         Gdk.RGBA in_rgba = Gdk.RGBA();
         string in_col = model.chatbox_input_bg_color.strip();
@@ -1085,6 +1175,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                     sync_message_style_from_model();
                 } else if (!updating_appearance_ui && (pspec.name == "buddy-list-bg-color" || pspec.name == "buddy-list-opacity" ||
                            pspec.name == "chatbox-bg-color" || pspec.name == "chatbox-opacity" ||
+                           pspec.name == "chatbox-bg-image" || pspec.name == "chatbox-bg-image-mode" ||
                            pspec.name == "chatbox-input-bg-color" || pspec.name == "chatbox-input-opacity" ||
                            pspec.name == "chatbox-input-rows")) {
                     sync_appearance_widgets_from_model();

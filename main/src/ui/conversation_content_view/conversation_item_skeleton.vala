@@ -380,6 +380,7 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
                         bubble_read_label.visible = true;
                         break;
                     case Message.Marked.WONTSEND:
+                    case Message.Marked.ERROR:
                         bubble_read_label.label = "傳送失敗";
                         bubble_read_label.remove_css_class("lingo-bubble-read");
                         bubble_read_label.add_css_class("lingo-bubble-read-error");

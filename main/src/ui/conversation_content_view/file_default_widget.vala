@@ -21,6 +21,8 @@ public class FileDefaultWidget : Box {
     private FileTransfer.State state;
 
     public void init_updating_file_info() {
+        file_menu.visible = false;
+
         EventControllerMotion this_motion_events = new EventControllerMotion();
         this.add_controller(this_motion_events);
         this_motion_events.enter.connect(on_pointer_entered_event);
@@ -30,11 +32,6 @@ public class FileDefaultWidget : Box {
         gesture_click_controller.set_button(1); // listen for left clicks
         this.add_controller(gesture_click_controller);
         gesture_click_controller.pressed.connect((n_press, x, y) => {
-            // Check whether the click was inside the file menu. Otherwise, open the file.
-            double x_button, y_button;
-            this.translate_coordinates(file_menu, x, y, out x_button, out y_button);
-            if (file_menu.contains(x_button, y_button)) return;
-
             this.clicked();
         });
     }
@@ -59,14 +56,6 @@ public class FileDefaultWidget : Box {
             case FileTransfer.State.COMPLETE:
                 mime_label.label = mime_description;
                 image_stack.set_visible_child_name("content_type_image");
-
-                // Create a menu
-                Menu menu_model = new Menu();
-                menu_model.append(_("Open"), "file.open");
-                menu_model.append(_("Save as…"), "file.save_as");
-                Gtk.PopoverMenu popover_menu = new Gtk.PopoverMenu.from_model(menu_model);
-                file_menu.popover = popover_menu;
-                popover_menu.closed.connect(on_pointer_left);
                 break;
             case FileTransfer.State.IN_PROGRESS:
                 if (direction == FileTransfer.DIRECTION_RECEIVED) {
@@ -86,13 +75,6 @@ public class FileDefaultWidget : Box {
                 }
                 spinner.start();
                 image_stack.set_visible_child_name("spinner");
-
-                // Create a menu
-                Menu menu_model = new Menu();
-                menu_model.append(_("Cancel"), "file.cancel_download");
-                Gtk.PopoverMenu popover_menu = new Gtk.PopoverMenu.from_model(menu_model);
-                file_menu.popover = popover_menu;
-                popover_menu.closed.connect(on_pointer_left);
                 break;
             case FileTransfer.State.NOT_STARTED:
                 if (mime_description != null) {
@@ -118,14 +100,9 @@ public class FileDefaultWidget : Box {
         if (state == FileTransfer.State.NOT_STARTED) {
             image_stack.set_visible_child_name("download_image");
         }
-        if (state == FileTransfer.State.COMPLETE || state == FileTransfer.State.IN_PROGRESS) {
-            file_menu.opacity = 1;
-        }
     }
 
     private void on_pointer_left_event() {
-        if (file_menu.popover != null && file_menu.popover.visible) return;
-
         this.set_cursor(null);
         on_pointer_left();
     }
@@ -135,7 +112,6 @@ public class FileDefaultWidget : Box {
         if (state == FileTransfer.State.NOT_STARTED) {
             image_stack.set_visible_child_name("content_type_image");
         }
-        file_menu.opacity = 0;
     }
 
     private static string get_file_icon_name(string? mime_type) {

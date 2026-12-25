@@ -25,6 +25,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
 
     private HashMap<string, Widget> action_buttons = new HashMap<string, Widget>();
     private Gee.List<Dino.Plugins.MessageAction>? message_actions = null;
+    private PopoverMenu? context_menu_popover = null;
+    private EmojiChooser? reaction_emoji_popover = null;
+    private SimpleActionGroup context_action_group = new SimpleActionGroup();
+    private Gee.List<string> context_action_names = new ArrayList<string>();
 
     private StreamInteractor stream_interactor;
     private Gee.TreeSet<ContentMetaItem> content_items = new Gee.TreeSet<ContentMetaItem>(compare_content_meta_items);
@@ -65,8 +69,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     construct {
         this.layout_manager = new BinLayout();
         main_wrap_box.layout_manager = new BinLayout();
+        message_menu_box.visible = false;
+        this.insert_action_group("ctx", context_action_group);
 
-        // Setup all message menu buttons
+        // Setup all message menu buttons (kept hidden; actions are shown via right-click menu)
         var correction_button = new Button() { name="correction" };
         correction_button.clicked.connect((button) => {
             on_action_button_clicked(button, null);
@@ -145,35 +151,23 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             message_style_notify_id = app_settings.notify["chatbox-message-style"].connect(on_chatbox_message_style_changed);
         }
 
-        // Rather than connecting to the leave event of the main_event_box directly,
-        // we connect to the parent event box that also wraps the overlaying message_menu_box.
-        // This eliminates the unwanted leave events emitted on the main_event_box when hovering
-        // the overlaying menu buttons.
-        EventControllerMotion main_wrap_motion_events = new EventControllerMotion();
-        main_wrap_box.add_controller(main_wrap_motion_events);
-        main_wrap_motion_events.leave.connect(on_leave_notify_event);
-        // The buttons of the overlaying message_menu_box may partially overlap the adjacent
-        // conversation items. We connect to the main_event_box directly to avoid emitting
-        // the pointer motion events as long as the pointer is above the message menu.
-        // This ensures that the currently highlighted item remains unchanged when the pointer
-        // reaches the overlapping part of a button.
-        EventControllerMotion main_motion_events = new EventControllerMotion();
-        main.add_controller(main_motion_events);
-        main_motion_events.motion.connect(update_highlight);
-
-        // Process touch events and capture phase to allow highlighting a message without cursor
-        GestureClick click_controller = new GestureClick();
-        click_controller.touch_only = true;
-        click_controller.propagation_phase = Gtk.PropagationPhase.CAPTURE;
-        main_wrap_box.add_controller(click_controller);
-        click_controller.pressed.connect_after((n, x, y) => {
-            update_highlight(x, y);
+        // Intercept right-click in CAPTURE phase to block Gtk.Label's built-in clipboard menu
+        // and display a clean unified context menu for messages, images, album tiles, and files.
+        GestureClick right_click = new GestureClick();
+        right_click.button = 3;
+        right_click.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        main.add_controller(right_click);
+        right_click.pressed.connect((n_press, x, y) => {
+            if (handle_context_menu_click(x, y)) {
+                right_click.set_state(Gtk.EventSequenceState.CLAIMED);
+            }
         });
 
         return this;
     }
 
     public void cleanup() {
+        dismiss_context_popovers();
         if (maintenance_mgr != null && maintenance_cleaned_id != 0) {
             maintenance_mgr.disconnect(maintenance_cleaned_id);
             maintenance_cleaned_id = 0;
@@ -232,6 +226,301 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
 
     ~ConversationView() {
         cleanup();
+    }
+
+    public override void dispose() {
+        dismiss_context_popovers();
+        base.dispose();
+    }
+
+    private void dismiss_context_popovers() {
+        if (context_menu_popover != null) {
+            if (context_menu_popover.visible) {
+                context_menu_popover.popdown();
+            }
+            if (context_menu_popover.get_parent() != null) {
+                context_menu_popover.unparent();
+            }
+            context_menu_popover = null;
+        }
+        if (reaction_emoji_popover != null) {
+            if (reaction_emoji_popover.visible) {
+                reaction_emoji_popover.popdown();
+            }
+            if (reaction_emoji_popover.get_parent() != null) {
+                reaction_emoji_popover.unparent();
+            }
+            reaction_emoji_popover = null;
+        }
+    }
+
+    private void clear_context_actions() {
+        foreach (string name in context_action_names) {
+            context_action_group.remove_action(name);
+        }
+        context_action_names.clear();
+    }
+
+    private delegate void ContextActionCallback();
+
+    private void register_context_action(string name, bool enabled, owned ContextActionCallback callback) {
+        var sa = new SimpleAction(name, null);
+        sa.set_enabled(enabled);
+        sa.activate.connect(() => callback());
+        context_action_group.add_action(sa);
+        context_action_names.add(name);
+    }
+
+    private bool handle_context_menu_click(double x, double y) {
+        dismiss_context_popovers();
+        clear_context_actions();
+
+        Widget? picked = main.pick(x, y, PickFlags.DEFAULT);
+        ImageAlbumWidget? hit_album = null;
+        int hit_album_tile_idx = -1;
+        FileWidget? hit_file_widget = null;
+
+        Widget? cur = picked;
+        while (cur != null && cur != main) {
+            if (hit_album == null && cur is ImageAlbumWidget) {
+                hit_album = (ImageAlbumWidget) cur;
+                hit_album_tile_idx = hit_album.find_tile_index_for_widget(picked);
+            }
+            if (hit_file_widget == null && cur is FileWidget) {
+                hit_file_widget = (FileWidget) cur;
+            }
+            cur = cur.get_parent();
+        }
+
+        // Find target row skeleton (by widget ancestry first, then Y coordinate fallback)
+        ContentMetaItem? target_meta_item = null;
+        ConversationItemSkeleton? target_skeleton = null;
+        cur = picked;
+        while (cur != null && cur != main && target_skeleton == null) {
+            foreach (Plugins.MetaConversationItem item in item_item_skeletons.keys) {
+                ConversationItemSkeleton sk = item_item_skeletons[item];
+                if (sk.get_widget() == cur) {
+                    target_skeleton = sk;
+                    target_meta_item = item as ContentMetaItem;
+                    break;
+                }
+            }
+            cur = cur.get_parent();
+        }
+
+        if (target_skeleton == null) {
+            double h = 0;
+            foreach (Plugins.MetaConversationItem item in meta_items) {
+                Widget? w = widgets[item];
+                if (w == null || !w.visible) continue;
+                h += w.get_allocated_height() + w.margin_top + w.margin_bottom;
+                if (h >= y) {
+                    if (item_item_skeletons.has_key(item)) {
+                        target_skeleton = item_item_skeletons[item];
+                        target_meta_item = item as ContentMetaItem;
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (target_meta_item == null) {
+            return false;
+        }
+        if (target_meta_item.in_edit_mode) {
+            return false;
+        }
+
+        FileTransfer? tile_ft = null;
+        if (hit_album != null && hit_album_tile_idx >= 0) {
+            tile_ft = hit_album.get_transfer_at(hit_album_tile_idx);
+            if (tile_ft != null) {
+                foreach (ContentMetaItem ci in content_items) {
+                    FileMetaItem? fm = ci as FileMetaItem;
+                    if (fm != null && fm.file_transfer == tile_ft) {
+                        target_meta_item = fm;
+                        break;
+                    }
+                }
+            }
+        }
+
+        double vx = x;
+        double vy = y;
+        main.translate_coordinates(this, x, y, out vx, out vy);
+
+        var root_menu = new GLib.Menu();
+
+        // 1. File / image actions section
+        FileMetaItem? file_meta = target_meta_item as FileMetaItem;
+        FileWidget? target_file_widget = hit_file_widget ?? (target_skeleton != null ? (target_skeleton.widget as FileWidget) : null);
+        FileTransfer? action_ft = (hit_album != null && tile_ft != null) ? tile_ft : (file_meta != null ? file_meta.file_transfer : null);
+
+        if (action_ft != null && ((hit_album != null && tile_ft != null) || target_file_widget != null)) {
+            var file_section = new GLib.Menu();
+            bool has_local_file = (action_ft.state == FileTransfer.State.COMPLETE && action_ft.path != null && action_ft.get_file() != null && action_ft.get_file().query_exists());
+            if (has_local_file) {
+                if (FileImageWidget.can_display(action_ft)) {
+                    ImageAlbumWidget? album_ref = hit_album;
+                    int tile_idx_ref = hit_album_tile_idx;
+                    FileWidget? fw_ref = target_file_widget;
+                    register_context_action("file-zoom", true, () => {
+                        dismiss_context_popovers();
+                        if (album_ref != null && tile_idx_ref >= 0) {
+                            album_ref.open_lightbox_at(tile_idx_ref);
+                        } else if (fw_ref != null) {
+                            fw_ref.activate_action("file.zoom", null);
+                        }
+                    });
+                    file_section.append("放大檢視", "ctx.file-zoom");
+                }
+
+                ImageAlbumWidget? album_ref_open = hit_album;
+                FileTransfer ft_ref_open = action_ft;
+                FileWidget? fw_ref_open = target_file_widget;
+                register_context_action("file-open", true, () => {
+                    dismiss_context_popovers();
+                    if (album_ref_open != null) {
+                        album_ref_open.open_transfer_file(ft_ref_open);
+                    } else if (fw_ref_open != null) {
+                        fw_ref_open.activate_action("file.open", null);
+                    }
+                });
+                file_section.append("開啟", "ctx.file-open");
+
+                ImageAlbumWidget? album_ref_save = hit_album;
+                FileTransfer ft_ref_save = action_ft;
+                FileWidget? fw_ref_save = target_file_widget;
+                register_context_action("file-save-as", true, () => {
+                    dismiss_context_popovers();
+                    if (album_ref_save != null) {
+                        album_ref_save.save_transfer_file_as(ft_ref_save);
+                    } else if (fw_ref_save != null) {
+                        fw_ref_save.activate_action("file.save_as", null);
+                    }
+                });
+                file_section.append("另存新檔…", "ctx.file-save-as");
+            } else if (action_ft.state == FileTransfer.State.IN_PROGRESS) {
+                ImageAlbumWidget? album_ref_cancel = hit_album;
+                FileTransfer ft_ref_cancel = action_ft;
+                FileWidget? fw_ref_cancel = target_file_widget;
+                register_context_action("file-cancel", true, () => {
+                    dismiss_context_popovers();
+                    if (album_ref_cancel != null) {
+                        album_ref_cancel.cancel_transfer(ft_ref_cancel);
+                    } else if (fw_ref_cancel != null) {
+                        fw_ref_cancel.activate_action("file.cancel", null);
+                    }
+                });
+                file_section.append("取消傳輸", "ctx.file-cancel");
+            } else if ((action_ft.state == FileTransfer.State.NOT_STARTED || action_ft.state == FileTransfer.State.FAILED) &&
+                       action_ft.direction == FileTransfer.DIRECTION_RECEIVED &&
+                       !action_ft.sfs_sources.is_empty) {
+                ImageAlbumWidget? album_ref_dl = hit_album;
+                FileTransfer ft_ref_dl = action_ft;
+                FileWidget? fw_ref_dl = target_file_widget;
+                register_context_action("file-download", true, () => {
+                    dismiss_context_popovers();
+                    if (album_ref_dl != null) {
+                        album_ref_dl.download_transfer(ft_ref_dl);
+                    } else if (fw_ref_dl != null) {
+                        fw_ref_dl.activate_action("file.download", null);
+                    }
+                });
+                file_section.append("下載檔案", "ctx.file-download");
+            }
+
+            if (file_section.get_n_items() > 0) {
+                root_menu.append_section(null, file_section);
+            }
+        }
+
+        // 2. Message actions section (Reply, Add reaction, Edit, Retract)
+        Gee.List<Plugins.MessageAction>? actions = target_meta_item.get_item_actions(Plugins.WidgetType.GTK4);
+        if (actions != null && actions.size > 0) {
+            var msg_section = new GLib.Menu();
+            foreach (Plugins.MessageAction act in actions) {
+                string label;
+                switch (act.name) {
+                    case "reply":
+                        label = "回覆";
+                        break;
+                    case "reaction":
+                        label = "新增回應表情…";
+                        break;
+                    case "correction":
+                        label = "編輯訊息";
+                        break;
+                    case "retract":
+                        label = (act.tooltip != null && act.tooltip.strip().length > 0) ? act.tooltip : "收回訊息";
+                        break;
+                    default:
+                        label = (act.tooltip != null && act.tooltip.strip().length > 0) ? act.tooltip : act.name;
+                        break;
+                }
+
+                string action_id = @"msg-$(act.name)";
+                Plugins.MessageAction act_ref = act;
+                if (act.name == "reaction") {
+                    int anchor_x = (int) vx;
+                    int anchor_y = (int) vy;
+                    register_context_action(action_id, act.sensitive, () => {
+                        dismiss_context_popovers();
+                        var chooser = new EmojiChooser();
+                        chooser.set_parent(this);
+                        chooser.pointing_to = Gdk.Rectangle() { x = anchor_x, y = anchor_y, width = 1, height = 1 };
+                        chooser.emoji_picked.connect((emoji) => {
+                            if (act_ref.callback != null) {
+                                act_ref.callback(new GLib.Variant.string(emoji));
+                            }
+                        });
+                        chooser.closed.connect(() => {
+                            if (reaction_emoji_popover == chooser) {
+                                if (chooser.get_parent() != null) {
+                                    chooser.unparent();
+                                }
+                                reaction_emoji_popover = null;
+                            }
+                        });
+                        reaction_emoji_popover = chooser;
+                        chooser.popup();
+                    });
+                } else {
+                    register_context_action(action_id, act.sensitive, () => {
+                        dismiss_context_popovers();
+                        if (act_ref.callback != null) {
+                            act_ref.callback(null);
+                        }
+                    });
+                }
+                msg_section.append(label, @"ctx.$action_id");
+            }
+            if (msg_section.get_n_items() > 0) {
+                root_menu.append_section(null, msg_section);
+            }
+        }
+
+        if (root_menu.get_n_items() > 0) {
+            var popover = new PopoverMenu.from_model(root_menu) {
+                has_arrow = false,
+                halign = Align.START
+            };
+            popover.set_parent(this);
+            popover.pointing_to = Gdk.Rectangle() { x = (int) vx, y = (int) vy, width = 1, height = 1 };
+            popover.closed.connect(() => {
+                if (context_menu_popover == popover) {
+                    if (popover.get_parent() != null) {
+                        popover.unparent();
+                    }
+                    context_menu_popover = null;
+                }
+            });
+            context_menu_popover = popover;
+            popover.popup();
+        }
+
+        // Always claim right-click over a message item so Gtk.Label's built-in clipboard menu never appears
+        return true;
     }
 
     private DateTime? get_active_history_cutoff() {
@@ -956,6 +1245,7 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     }
 
     private void clear() {
+        dismiss_context_popovers();
         if (album_regroup_idle_id != 0) {
             Source.remove(album_regroup_idle_id);
             album_regroup_idle_id = 0;

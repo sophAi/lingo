@@ -146,6 +146,8 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("buddy-list-bg-color", general_page, "buddy-list-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-opacity", general_page, "buddy-list-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-bg-color", general_page, "chatbox-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-bg-image", general_page, "chatbox-bg-image", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-bg-image-mode", general_page, "chatbox-bg-image-mode", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-opacity", general_page, "chatbox-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-input-bg-color", general_page, "chatbox-input-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-input-opacity", general_page, "chatbox-input-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);

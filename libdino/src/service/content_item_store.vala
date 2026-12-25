@@ -63,6 +63,17 @@ public class ContentItemStore : StreamInteractionModule, Object {
         return get_item(conversation, id, content_type, foreign_id, time);
     }
 
+    private Message? resolve_message_for_file_transfer(FileTransfer file_transfer, Conversation conversation) {
+        if ((file_transfer.provider == FileManager.HTTP_PROVIDER_ID || file_transfer.provider == FileManager.SFS_PROVIDER_ID) &&
+                file_transfer.info != null && file_transfer.info.strip().length > 0) {
+            int msg_id = int.parse(file_transfer.info);
+            if (msg_id > 0) {
+                return stream_interactor.get_module(MessageStorage.IDENTITY).get_message_by_id(msg_id, conversation);
+            }
+        }
+        return null;
+    }
+
     private ContentItem get_item(Conversation conversation, int id, int content_type, int foreign_id, DateTime time) throws Error {
         switch (content_type) {
             case 1:
@@ -76,11 +87,8 @@ public class ContentItemStore : StreamInteractionModule, Object {
             case 2:
                 FileTransfer? file_transfer = stream_interactor.get_module(FileTransferStorage.IDENTITY).get_file_by_id(foreign_id, conversation);
                 if (file_transfer != null) {
-                    Message? message = null;
-                    if (file_transfer.provider == 0 && file_transfer.info != null) {
-                        message = stream_interactor.get_module(MessageStorage.IDENTITY).get_message_by_id(int.parse(file_transfer.info), conversation);
-                    }
-                    var file_item = new FileItem(file_transfer, conversation, id, message);
+                    Message? message = resolve_message_for_file_transfer(file_transfer, conversation);
+                    var file_item = new FileItem(file_transfer, conversation, id, message, stream_interactor);
                     return file_item;
                 }
                 break;
@@ -302,7 +310,8 @@ public class ContentItemStore : StreamInteractionModule, Object {
     }
 
     private void insert_file_transfer(FileTransfer file_transfer, Conversation conversation) {
-        FileItem item = new FileItem(file_transfer, conversation, -1);
+        Message? message = resolve_message_for_file_transfer(file_transfer, conversation);
+        FileItem item = new FileItem(file_transfer, conversation, -1, message, stream_interactor);
         item.id = db.add_content_item(conversation, file_transfer.time, file_transfer.local_time, 2, file_transfer.id, false);
         if (collection_conversations.has_key(conversation)) {
             collection_conversations.get(conversation).insert_item(item);
@@ -386,8 +395,11 @@ public class FileItem : ContentItem {
 
     public FileTransfer file_transfer;
     public Conversation conversation;
+    private Binding? mark_binding = null;
+    private ulong info_notify_id = 0;
+    private weak StreamInteractor? stream_interactor = null;
 
-    public FileItem(FileTransfer file_transfer, Conversation conversation, int id, Message? message = null) {
+    public FileItem(FileTransfer file_transfer, Conversation conversation, int id, Message? message = null, StreamInteractor? stream_interactor = null) {
         Entities.Message.Marked mark = Entities.Message.Marked.NONE;
         if (message != null) {
             mark = message.marked;
@@ -398,16 +410,52 @@ public class FileItem : ContentItem {
 
         this.file_transfer = file_transfer;
         this.conversation = conversation;
+        this.stream_interactor = stream_interactor;
 
-        // TODO those don't work
         if (message != null) {
-            message.bind_property("marked", this, "mark");
-        } else if (file_transfer.direction == FileTransfer.DIRECTION_SENT) {
-            file_transfer.bind_property("state", this, "mark", BindingFlags.DEFAULT, (_, from_value, ref to_value) => {
-                to_value = file_to_message_state((FileTransfer.State)from_value.get_enum());
-                return true;
-            });
+            mark_binding = message.bind_property("marked", this, "mark", BindingFlags.SYNC_CREATE);
+        } else {
+            if (file_transfer.direction == FileTransfer.DIRECTION_SENT) {
+                mark_binding = file_transfer.bind_property("state", this, "mark", BindingFlags.DEFAULT, (_, from_value, ref to_value) => {
+                    to_value = file_to_message_state((FileTransfer.State)from_value.get_enum());
+                    return true;
+                });
+            }
+            if (stream_interactor != null) {
+                info_notify_id = file_transfer.notify["info"].connect(() => {
+                    if ((file_transfer.provider != FileManager.HTTP_PROVIDER_ID && file_transfer.provider != FileManager.SFS_PROVIDER_ID) ||
+                            file_transfer.info == null || file_transfer.info.strip().length == 0) {
+                        return;
+                    }
+                    int msg_id = int.parse(file_transfer.info);
+                    if (msg_id <= 0 || this.stream_interactor == null) return;
+                    Message? msg = this.stream_interactor.get_module(MessageStorage.IDENTITY).get_message_by_id(msg_id, conversation);
+                    if (msg != null) {
+                        if (info_notify_id != 0 && SignalHandler.is_connected(file_transfer, info_notify_id)) {
+                            file_transfer.disconnect(info_notify_id);
+                        }
+                        info_notify_id = 0;
+                        if (mark_binding != null) {
+                            mark_binding.unbind();
+                            mark_binding = null;
+                        }
+                        mark_binding = msg.bind_property("marked", this, "mark", BindingFlags.SYNC_CREATE);
+                    }
+                });
+            }
         }
+    }
+
+    public override void dispose() {
+        if (info_notify_id != 0 && file_transfer != null && SignalHandler.is_connected(file_transfer, info_notify_id)) {
+            file_transfer.disconnect(info_notify_id);
+        }
+        info_notify_id = 0;
+        if (mark_binding != null) {
+            mark_binding.unbind();
+            mark_binding = null;
+        }
+        base.dispose();
     }
 
     private static Entities.Message.Marked file_to_message_state(FileTransfer.State state) {

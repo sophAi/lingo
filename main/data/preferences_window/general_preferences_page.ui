@@ -761,6 +761,47 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="chatbox_bg_image_row">
+            <property name="title">對話框背景圖案</property>
+            <property name="subtitle">無（使用背景顏色）</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkButton" id="chatbox_bg_image_choose_button">
+                    <property name="label">選擇圖片…</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chatbox_bg_image_reset_button">
+                    <property name="icon-name">view-refresh-symbolic</property>
+                    <property name="tooltip-text">清除背景圖案</property>
+                    <property name="valign">center</property>
+                    <style>
+                      <class name="flat"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow" id="chatbox_bg_image_mode_row">
+            <property name="title">背景圖案顯示方式</property>
+            <property name="subtitle">調整背景圖案的縮放或平鋪方式</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="chatbox_bg_image_mode_dropdown">
+                <property name="valign">center</property>
+                <property name="width-request">140</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <object class="AdwActionRow" id="chatbox_input_bg_color_row">
             <property name="title">對話輸入框背景顏色</property>
             <property name="subtitle">佈景主題預設</property>

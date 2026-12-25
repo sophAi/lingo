@@ -82,6 +82,7 @@
               <object class="GtkMenuButton" id="file_menu">
                 <property name="icon-name">view-more-symbolic</property>
                 <property name="opacity">0</property>
+                <property name="visible">False</property>
                 <property name="has_frame">False</property>
               </object>
             </child>

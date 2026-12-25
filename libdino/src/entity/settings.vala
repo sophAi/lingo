@@ -60,6 +60,8 @@ public class Settings : Object {
         buddy_list_bg_color_ = col_to_string_or_default("buddy_list_bg_color", "");
         buddy_list_opacity_ = col_to_int_or_default("buddy_list_opacity", 100).clamp(20, 100);
         chatbox_bg_color_ = col_to_string_or_default("chatbox_bg_color", "");
+        chatbox_bg_image_ = col_to_string_or_default("chatbox_bg_image", "");
+        chatbox_bg_image_mode_ = normalize_chatbox_bg_image_mode(col_to_string_or_default("chatbox_bg_image_mode", "cover"));
         chatbox_opacity_ = col_to_int_or_default("chatbox_opacity", 100).clamp(20, 100);
         chatbox_input_bg_color_ = col_to_string_or_default("chatbox_input_bg_color", "");
         chatbox_input_opacity_ = col_to_int_or_default("chatbox_input_opacity", 90).clamp(20, 100);
@@ -552,6 +554,38 @@ public class Settings : Object {
             string v = (value ?? "").strip();
             upsert_setting("chatbox_bg_color", v);
             chatbox_bg_color_ = v;
+        }
+    }
+
+    public static string normalize_chatbox_bg_image_mode(string? raw) {
+        if (raw == null) return "cover";
+        switch (raw.strip().down()) {
+            case "contain":
+            case "repeat":
+            case "cover":
+                return raw.strip().down();
+            default:
+                return "cover";
+        }
+    }
+
+    private string chatbox_bg_image_;
+    public string chatbox_bg_image {
+        get { return chatbox_bg_image_; }
+        set {
+            string v = (value ?? "").strip();
+            upsert_setting("chatbox_bg_image", v);
+            chatbox_bg_image_ = v;
+        }
+    }
+
+    private string chatbox_bg_image_mode_;
+    public string chatbox_bg_image_mode {
+        get { return chatbox_bg_image_mode_; }
+        set {
+            string v = normalize_chatbox_bg_image_mode(value);
+            upsert_setting("chatbox_bg_image_mode", v);
+            chatbox_bg_image_mode_ = v;
         }
     }
 
