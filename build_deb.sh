@@ -104,9 +104,10 @@ if [[ -z "$VERSION" ]]; then
     DATE_STAMP="$(date -u +%Y%m%d)"
     if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --short HEAD >/dev/null 2>&1; then
         GIT_SHA="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
-        VERSION="0.5.1+lingo.${DATE_STAMP}.${GIT_SHA}-1mint${MINT_VER}"
+        GIT_COUNT="$(git -C "$ROOT_DIR" rev-list --count HEAD)"
+        VERSION="0.5.2+lingo.${GIT_COUNT}.${DATE_STAMP}.${GIT_SHA}-1mint${MINT_VER}"
     else
-        VERSION="0.5.1+lingo.${DATE_STAMP}-1mint${MINT_VER}"
+        VERSION="0.5.2+lingo.0.${DATE_STAMP}-1mint${MINT_VER}"
     fi
 fi
 

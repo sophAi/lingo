@@ -71,6 +71,10 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         main_wrap_box.layout_manager = new BinLayout();
         message_menu_box.visible = false;
         this.insert_action_group("ctx", context_action_group);
+        Gtk.Viewport? vp = scrolled.get_child() as Gtk.Viewport;
+        if (vp != null) {
+            vp.scroll_to_focus = false;
+        }
 
         // Setup all message menu buttons (kept hidden; actions are shown via right-click menu)
         var correction_button = new Button() { name="correction" };
@@ -271,7 +275,31 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         context_action_names.add(name);
     }
 
+    private static bool is_descendant_of(Widget? w, Widget ancestor) {
+        Widget? cur = w;
+        while (cur != null) {
+            if (cur == ancestor) return true;
+            cur = cur.get_parent();
+        }
+        return false;
+    }
+
+    private void restore_focus_after_popover(Gtk.Window? win, Gtk.Widget? prev_focus) {
+        if (win == null) return;
+        Gtk.Widget? current_focus = win.get_focus();
+        if (current_focus != null && is_descendant_of(current_focus, scrolled) && !(current_focus is TextView)) {
+            if (prev_focus != null && prev_focus.get_mapped() && !is_descendant_of(prev_focus, scrolled)) {
+                win.set_focus(prev_focus);
+            } else {
+                win.set_focus(null);
+            }
+        }
+    }
+
     private bool handle_context_menu_click(double x, double y) {
+        Gtk.Window? root_win = this.get_root() as Gtk.Window;
+        Gtk.Widget? prev_focus = (root_win != null && !is_descendant_of(root_win.get_focus(), scrolled)) ? root_win.get_focus() : null;
+
         dismiss_context_popovers();
         clear_context_actions();
 
@@ -476,10 +504,14 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
                         });
                         chooser.closed.connect(() => {
                             if (reaction_emoji_popover == chooser) {
-                                if (chooser.get_parent() != null) {
-                                    chooser.unparent();
-                                }
                                 reaction_emoji_popover = null;
+                                Idle.add(() => {
+                                    if (chooser.get_parent() != null) {
+                                        chooser.unparent();
+                                    }
+                                    restore_focus_after_popover(root_win, prev_focus);
+                                    return Source.REMOVE;
+                                });
                             }
                         });
                         reaction_emoji_popover = chooser;
@@ -509,10 +541,14 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             popover.pointing_to = Gdk.Rectangle() { x = (int) vx, y = (int) vy, width = 1, height = 1 };
             popover.closed.connect(() => {
                 if (context_menu_popover == popover) {
-                    if (popover.get_parent() != null) {
-                        popover.unparent();
-                    }
                     context_menu_popover = null;
+                    Idle.add(() => {
+                        if (popover.get_parent() != null) {
+                            popover.unparent();
+                        }
+                        restore_focus_after_popover(root_win, prev_focus);
+                        return Source.REMOVE;
+                    });
                 }
             });
             context_menu_popover = popover;
@@ -1077,6 +1113,11 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     }
 
     private void on_upper_notify() {
+        if (was_upper != null && was_page_size != null &&
+                (scrolled.vadjustment.upper - was_upper).abs() < 0.5 &&
+                (scrolled.vadjustment.page_size - was_page_size).abs() < 0.5) {
+            return;
+        }
         if (was_upper == null || scrolled.vadjustment.value >  was_upper - was_page_size - 1) { // scrolled down or content smaller than page size
             if (at_current_content) {
                 Idle.add(() => {

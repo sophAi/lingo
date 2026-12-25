@@ -11,62 +11,67 @@
                         <property name="hexpand">1</property>
                         <property name="vexpand">1</property>
                         <property name="child">
-                            <object class="GtkBox" id="scrolled_content_box">
-                                <property name="orientation">vertical</property>
-                                <property name="valign">end</property>
-                                <child>
-                                    <object class="GtkBox" id="history_limit_box">
-                                        <property name="orientation">horizontal</property>
-                                        <property name="halign">center</property>
-                                        <property name="spacing">8</property>
-                                        <property name="margin-top">10</property>
-                                        <property name="margin-bottom">4</property>
-                                        <property name="visible">false</property>
-                                        <child>
-                                            <object class="GtkLabel" id="history_limit_label">
-                                                <style>
-                                                    <class name="dim-label"/>
-                                                </style>
-                                            </object>
-                                        </child>
-                                        <child>
-                                            <object class="GtkButton" id="load_older_history_button">
-                                                <property name="label">載入更早的對話紀錄</property>
-                                                <style>
-                                                    <class name="pill"/>
-                                                </style>
-                                            </object>
-                                        </child>
-                                    </object>
-                                </child>
-                                <child>
-                                    <object class="GtkBox" id="main_wrap_box">
+                            <object class="GtkViewport" id="scrolled_viewport">
+                                <property name="scroll-to-focus">False</property>
+                                <property name="child">
+                                    <object class="GtkBox" id="scrolled_content_box">
+                                        <property name="orientation">vertical</property>
                                         <property name="valign">end</property>
                                         <child>
-                                            <object class="GtkOverlay">
+                                            <object class="GtkBox" id="history_limit_box">
+                                                <property name="orientation">horizontal</property>
+                                                <property name="halign">center</property>
+                                                <property name="spacing">8</property>
+                                                <property name="margin-top">10</property>
+                                                <property name="margin-bottom">4</property>
+                                                <property name="visible">false</property>
                                                 <child>
-                                                    <object class="DinoUiSizeRequestBox" id="main">
-                                                        <property name="margin-bottom">6</property>
-                                                        <property name="orientation">vertical</property>
-                                                        <property name="size-request-mode">height-for-width</property>
+                                                    <object class="GtkLabel" id="history_limit_label">
+                                                        <style>
+                                                            <class name="dim-label"/>
+                                                        </style>
                                                     </object>
                                                 </child>
-                                                <child type="overlay">
-                                                    <object class="GtkBox" id="message_menu_box">
-                                                        <property name="margin-end">10</property>
-                                                        <property name="halign">end</property>
-                                                        <property name="valign">start</property>
+                                                <child>
+                                                    <object class="GtkButton" id="load_older_history_button">
+                                                        <property name="label">載入更早的對話紀錄</property>
                                                         <style>
-                                                            <class name="card"/>
-                                                            <class name="toolbar"/>
-                                                            <class name="overlay-toolbar"/>
+                                                            <class name="pill"/>
                                                         </style>
                                                     </object>
                                                 </child>
                                             </object>
                                         </child>
+                                        <child>
+                                            <object class="GtkBox" id="main_wrap_box">
+                                                <property name="valign">end</property>
+                                                <child>
+                                                    <object class="GtkOverlay">
+                                                        <child>
+                                                            <object class="DinoUiSizeRequestBox" id="main">
+                                                                <property name="margin-bottom">6</property>
+                                                                <property name="orientation">vertical</property>
+                                                                <property name="size-request-mode">height-for-width</property>
+                                                            </object>
+                                                        </child>
+                                                        <child type="overlay">
+                                                            <object class="GtkBox" id="message_menu_box">
+                                                                <property name="margin-end">10</property>
+                                                                <property name="halign">end</property>
+                                                                <property name="valign">start</property>
+                                                                <style>
+                                                                    <class name="card"/>
+                                                                    <class name="toolbar"/>
+                                                                    <class name="overlay-toolbar"/>
+                                                                </style>
+                                                            </object>
+                                                        </child>
+                                                    </object>
+                                                </child>
+                                            </object>
+                                        </child>
                                     </object>
-                                </child>
+                                </property>
                             </object>
                         </property>
                     </object>
