@@ -150,9 +150,11 @@ picture.avatar {
 
 window.dino-main .file-box-outer,
 window.dino-main .call-box-outer {
-    background: @theme_base_color;
-    border-radius: 3px;
-    border: 1px solid alpha(@theme_fg_color, 0.1);
+    background-color: transparent;
+    background-image: none;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
 }
 
 window.dino-main .file-box,
@@ -160,7 +162,7 @@ window.dino-main .call-box {
     margin: 12px 16px 12px 12px;
 }
 
-window.dino-main .file-image-widget {
+window.dino-main .file-image-widget:not(.lingo-sticker-image) {
     border: 1px solid alpha(@theme_fg_color, 0.1);
     border-radius: 6px;
 }
@@ -181,7 +183,7 @@ window.dino-main .file-image-widget .file-box-outer button:hover {
     background: rgba(100, 100, 100, 0.5);
 }
 
-.dino-main .file-image-widget picture {
+.dino-main .file-image-widget:not(.lingo-sticker-image) picture {
     border-radius: 6px;
 }
 
@@ -200,16 +202,16 @@ window.dino-main .file-image-widget .file-box-outer button:hover {
 /* Call widget */
 
 window.dino-main .call-box-outer.incoming {
-    border-color: alpha(@theme_selected_bg_color, 0.3);
+    border: none;
 }
 
 window.dino-main .incoming-call-box {
-    background: alpha(@theme_selected_bg_color, 0.1);
+    background: transparent;
 }
 
 window.dino-main .multiparty-participants {
-    border-top: 1px solid alpha(@theme_fg_color, 0.05);
-    background: alpha(@theme_fg_color, 0.04);
+    border-top: none;
+    background: transparent;
 }
 
 /* Reactions */
@@ -634,11 +636,15 @@ popover scrollbar.lingo-emoji-tabs-scrollbar button {
     border-radius: 6px;
 }
 
+window.dino-main .file-image-widget.lingo-sticker-image,
+window.dino-main .file-image-widget.lingo-sticker-image picture,
 .lingo-sticker-image,
 .lingo-sticker-image picture {
     background-color: transparent;
+    background-image: none;
     box-shadow: none;
     border: none;
+    border-radius: 0;
 }
 
 /* LINE-style left/right chat bubbles */
@@ -680,6 +686,11 @@ popover scrollbar.lingo-emoji-tabs-scrollbar button {
     border: none;
     box-shadow: none;
     padding: 0;
+}
+
+window.lingo-bubble-mode .file-box,
+window.lingo-bubble-mode .call-box {
+    margin: 2px 4px;
 }
 
 .lingo-bubble-meta {
