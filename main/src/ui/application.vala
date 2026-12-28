@@ -23,6 +23,12 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
     public GlobalHotkeyManager? hotkey_manager = null;
     public CustomPopupNotifier? custom_notifier = null;
     public CustomEmojiManager? custom_emoji_manager = null;
+    public bool restart_requested { get; private set; default = false; }
+
+    public void request_restart() {
+        restart_requested = true;
+        quit();
+    }
     private FriendRequestsDialog? friend_requests_dialog = null;
     private Ui.PreferencesWindow? preferences_window = null;
     private CssProvider? classic_theme_css_provider = null;
@@ -291,7 +297,15 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     }
                 });
             }
-            if (first_activate && settings.start_minimized_to_tray && settings.tray_icon && tray_icon_manager != null && tray_icon_manager.is_active) {
+            bool force_show_buddy = false;
+            if (first_activate) {
+                string? force_env = Environment.get_variable("LINGO_FORCE_SHOW_BUDDY_LIST");
+                if (force_env == "1") {
+                    force_show_buddy = true;
+                }
+                Environment.unset_variable("LINGO_FORCE_SHOW_BUDDY_LIST");
+            }
+            if (first_activate && !force_show_buddy && settings.start_minimized_to_tray && settings.tray_icon && tray_icon_manager != null && tray_icon_manager.is_active) {
                 buddy_list_window.set_visible(false);
                 return;
             }
@@ -464,6 +478,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         SimpleAction friend_requests_action = new SimpleAction("friend_requests", null);
         friend_requests_action.activate.connect(show_friend_requests_dialog);
         add_action(friend_requests_action);
+
+        SimpleAction restart_action = new SimpleAction("restart-profile", null);
+        restart_action.activate.connect(request_restart);
+        add_action(restart_action);
 
         SimpleAction quit_action = new SimpleAction("quit", null);
         quit_action.activate.connect(quit);

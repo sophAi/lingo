@@ -107,6 +107,7 @@ public class TrayIconManager : Object {
     private Dbusmenu.Menuitem? item_blink = null;
     private Dbusmenu.Menuitem? item_preferences = null;
     private Dbusmenu.Menuitem? item_mute = null;
+    private Dbusmenu.Menuitem? item_restart = null;
     private Dbusmenu.Menuitem? item_quit = null;
     private HashMap<string, Dbusmenu.Menuitem> status_radio_items = new HashMap<string, Dbusmenu.Menuitem>();
     private Gee.List<Dbusmenu.Menuitem> kept_items = new ArrayList<Dbusmenu.Menuitem>();
@@ -386,6 +387,18 @@ public class TrayIconManager : Object {
         sep2.property_set(Dbusmenu.MENUITEM_PROP_TYPE, Dbusmenu.CLIENT_TYPES_SEPARATOR);
         root_menu.child_append(sep2);
         kept_items.add(sep2);
+
+        string? profile = Dino.get_profile();
+        string restart_label = (profile != null && profile.length > 0)
+            ? @"重新啟動 Profile ($profile)"
+            : "重新啟動 Profile (預設)";
+        item_restart = new Dbusmenu.Menuitem();
+        item_restart.property_set(Dbusmenu.MENUITEM_PROP_LABEL, restart_label);
+        item_restart.item_activated.connect(() => {
+            app.request_restart();
+        });
+        root_menu.child_append(item_restart);
+        kept_items.add(item_restart);
 
         item_quit = new Dbusmenu.Menuitem();
         item_quit.property_set(Dbusmenu.MENUITEM_PROP_LABEL, "結束");
