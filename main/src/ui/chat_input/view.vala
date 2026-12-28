@@ -99,10 +99,20 @@ public class View : Box {
                 chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
             });
             font_size_notify_id = app_settings.notify["chatbox-font-size"].connect(() => {
-                chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
+                Idle.add(() => {
+                    if (app_settings != null) {
+                        chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
+                    }
+                    return Source.REMOVE;
+                });
             });
             font_family_notify_id = app_settings.notify["chatbox-font-family"].connect(() => {
-                chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
+                Idle.add(() => {
+                    if (app_settings != null) {
+                        chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
+                    }
+                    return Source.REMOVE;
+                });
             });
             chat_text_view.set_min_rows(app_settings.chatbox_input_rows);
         }

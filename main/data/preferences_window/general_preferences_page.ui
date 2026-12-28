@@ -860,7 +860,7 @@
         <child>
           <object class="AdwActionRow" id="chatbox_input_rows_row">
             <property name="title">對話輸入框高度 (行數)</property>
-            <property name="subtitle">設定輸入框的最小顯示行數（範圍 1–10 行，預設 2 行）</property>
+            <property name="subtitle">設定輸入框的固定顯示行數，超出時以捲軸捲動（範圍 1–10 行，預設 2 行）</property>
             <property name="activatable-widget">chatbox_input_rows_spin</property>
             <child type="suffix">
               <object class="GtkSpinButton" id="chatbox_input_rows_spin">

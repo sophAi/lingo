@@ -47,6 +47,7 @@ public class ChatTextView : Box {
     public TextView text_view = new TextView() { hexpand=true, wrap_mode=Gtk.WrapMode.WORD_CHAR, valign=Align.CENTER, margin_top=7, margin_bottom=7 };
     private int vscrollbar_min_height;
     private int min_rows = 1;
+    private bool fixed_height_mode = false;
     private uint wait_queue_resize;
     private SmileyConverter smiley_converter;
 
@@ -80,6 +81,14 @@ public class ChatTextView : Box {
             var minimum_size = Requisition();
             scrolled_window.get_preferred_size(out minimum_size, null);
             vscrollbar_min_height = minimum_size.height;
+            if (fixed_height_mode) {
+                Idle.add(() => {
+                    if (fixed_height_mode) {
+                        set_min_rows(min_rows);
+                    }
+                    return Source.REMOVE;
+                });
+            }
         });
     }
 
@@ -123,8 +132,21 @@ public class ChatTextView : Box {
     }
 
     public void set_min_rows(int rows) {
+        fixed_height_mode = true;
         min_rows = rows.clamp(1, 10);
-        text_view.valign = (min_rows > 1) ? Align.FILL : Align.CENTER;
+
+        text_view.valign = Align.FILL;
+        text_view.margin_top = 0;
+        text_view.margin_bottom = 0;
+        text_view.top_margin = 6;
+        text_view.bottom_margin = 6;
+
+        scrolled_window.propagate_natural_height = false;
+        scrolled_window.propagate_natural_width = false;
+        scrolled_window.hscrollbar_policy = PolicyType.NEVER;
+        scrolled_window.vscrollbar_policy = PolicyType.AUTOMATIC;
+        scrolled_window.overlay_scrolling = false;
+        scrolled_window.get_vscrollbar().visible = true;
 
         int line_h = 20;
         Pango.Context? pctx = text_view.get_pango_context();
@@ -134,13 +156,20 @@ public class ChatTextView : Box {
                 line_h = int.max(18, (int) Math.ceil((double) (metrics.get_ascent() + metrics.get_descent()) / Pango.SCALE));
             }
         }
-        int min_h = min_rows * line_h + text_view.margin_top + text_view.margin_bottom;
-        scrolled_window.min_content_height = min_h;
-        scrolled_window.max_content_height = int.max(300, min_h + 4 * line_h);
-        on_upper_notify();
+        int target_h = min_rows * line_h + text_view.top_margin + text_view.bottom_margin + 2;
+        scrolled_window.min_content_height = target_h;
+        scrolled_window.max_content_height = target_h;
+        scrolled_window.height_request = target_h;
+
+        if (wait_queue_resize != 0) {
+            Source.remove(wait_queue_resize);
+            wait_queue_resize = 0;
+        }
+        queue_resize();
     }
 
     private void on_upper_notify() {
+        if (fixed_height_mode) return;
         // hack. otherwise the textview would only show the last row(s) when entering a new row on some systems.
         int content_h = int.min(scrolled_window.max_content_height, (int) scrolled_window.vadjustment.upper + text_view.margin_top + text_view.margin_bottom);
         scrolled_window.height_request = int.max(scrolled_window.min_content_height, content_h);
