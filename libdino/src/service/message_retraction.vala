@@ -304,7 +304,7 @@ public class MessageRetraction : StreamInteractionModule, Object {
                     .with(db.content_item.id, "!=", ci_id)
                     .order_by(db.content_item.time, "DESC")
                     .order_by(db.content_item.id, "DESC")
-                    .limit(1)
+                    .single()
                     .row();
                 if (latest_opt.is_present()) {
                     fallback_read_up_to_item = latest_opt[db.content_item.id];
