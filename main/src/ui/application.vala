@@ -1007,27 +1007,36 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
         ulong active_sig_id = 0;
         uint cleanup_timeout_id = 0;
-        WindowFocusCallback cb_ref = (owned) on_focus;
+        bool active_handled = false;
         active_sig_id = win.notify["is-active"].connect(() => {
-            if (!win.is_active) return;
-            if (active_sig_id != 0 && SignalHandler.is_connected(win, active_sig_id)) {
-                win.disconnect(active_sig_id);
-            }
-            active_sig_id = 0;
-            if (cleanup_timeout_id != 0) {
-                Source.remove(cleanup_timeout_id);
-                cleanup_timeout_id = 0;
-            }
+            if (active_handled || !win.is_active) return;
+            active_handled = true;
             if (win.visible) {
-                cb_ref();
+                on_focus();
+            }
+            if (cleanup_timeout_id != 0) {
+                uint tid = cleanup_timeout_id;
+                cleanup_timeout_id = 0;
+                Source.remove(tid);
+            }
+            if (active_sig_id != 0) {
+                ulong sid = active_sig_id;
+                active_sig_id = 0;
+                if (SignalHandler.is_connected(win, sid)) {
+                    win.disconnect(sid);
+                }
             }
         });
         cleanup_timeout_id = Timeout.add(300, () => {
             cleanup_timeout_id = 0;
-            if (active_sig_id != 0 && SignalHandler.is_connected(win, active_sig_id)) {
-                win.disconnect(active_sig_id);
+            active_handled = true;
+            if (active_sig_id != 0) {
+                ulong sid = active_sig_id;
+                active_sig_id = 0;
+                if (SignalHandler.is_connected(win, sid)) {
+                    win.disconnect(sid);
+                }
             }
-            active_sig_id = 0;
             return Source.REMOVE;
         });
     }
