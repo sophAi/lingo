@@ -196,6 +196,7 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         RosterManager rm = stream_interactor.get_module(RosterManager.IDENTITY);
         ConversationManager cm = stream_interactor.get_module(ConversationManager.IDENTITY);
         ContentItemStore cis = stream_interactor.get_module(ContentItemStore.IDENTITY);
+        ChatInteraction ci = stream_interactor.get_module(ChatInteraction.IDENTITY);
         AvatarManager am = stream_interactor.get_module(AvatarManager.IDENTITY);
         MaintenanceManager? mm = stream_interactor.get_module(MaintenanceManager.IDENTITY);
         MessageRetraction? mr = stream_interactor.get_module(MessageRetraction.IDENTITY);
@@ -216,6 +217,8 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         signal_ids.add(cm.conversation_activated.connect(() => schedule_rebuild()));
         signal_ids.add(cm.conversation_deactivated.connect(() => schedule_rebuild()));
         signal_ids.add(cis.new_item.connect(() => schedule_rebuild()));
+        signal_ids.add(ci.focused_in.connect(() => schedule_rebuild()));
+        signal_ids.add(ci.focused_out.connect(() => schedule_rebuild()));
         signal_ids.add(am.received_avatar.connect(() => { refresh_self_avatar(); schedule_rebuild(); }));
         signal_ids.add(am.fetched_avatar.connect(() => { refresh_self_avatar(); schedule_rebuild(); }));
         if (mm != null) {

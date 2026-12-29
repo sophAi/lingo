@@ -62,6 +62,18 @@ namespace Dino.Plugins.Omemo {
                         message.encryption = Encryption.OMEMO;
 
                         trust_manager.message_device_id_map[message] = data.sid;
+
+                        RowOption meta_row = db.identity_meta.with_address(identity_id, possible_jid.bare_jid.to_string())
+                            .with(db.identity_meta.device_id, "=", data.sid)
+                            .single().row();
+                        if (meta_row.is_present() && !db.identity_meta.last_message_undecryptable.is_null(meta_row.inner)) {
+                            long last_undec = meta_row[db.identity_meta.last_message_undecryptable];
+                            if (message.time == null || (long) message.time.to_unix() >= last_undec) {
+                                db.identity_meta.update_last_message_undecryptable(identity_id, data.sid, null);
+                                trust_manager.bad_message_state_updated(conversation.account, possible_jid, data.sid);
+                            }
+                        }
+
                         return true;
                     } catch (Error e) {
                         debug("Decrypting message from %s/%d failed: %s", possible_jid.to_string(), data.sid, e.message);

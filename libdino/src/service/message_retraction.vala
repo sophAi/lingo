@@ -292,12 +292,24 @@ public class MessageRetraction : StreamInteractionModule, Object {
             return false;
         }
 
+        int fallback_read_up_to_item = -1;
         try {
             db.exec("BEGIN TRANSACTION;");
             try {
                 db.exec(@"DELETE FROM reaction WHERE content_item_id = $ci_id;");
                 db.exec(@"DELETE FROM reply WHERE quoted_message_id = $ci_id;");
-                db.exec(@"UPDATE conversation SET read_up_to_item = -1 WHERE read_up_to_item = $ci_id;");
+                RowOption latest_opt = db.content_item.select({db.content_item.id})
+                    .with(db.content_item.conversation_id, "=", conversation.id)
+                    .with(db.content_item.hide, "=", false)
+                    .with(db.content_item.id, "!=", ci_id)
+                    .order_by(db.content_item.time, "DESC")
+                    .order_by(db.content_item.id, "DESC")
+                    .limit(1)
+                    .row();
+                if (latest_opt.is_present()) {
+                    fallback_read_up_to_item = latest_opt[db.content_item.id];
+                }
+                db.exec(@"UPDATE conversation SET read_up_to_item = $fallback_read_up_to_item WHERE read_up_to_item = $ci_id;");
                 db.exec(@"DELETE FROM content_item WHERE id = $ci_id;");
 
                 if (extra_msg_id != null && extra_msg_id > 0) {
@@ -353,7 +365,7 @@ public class MessageRetraction : StreamInteractionModule, Object {
         }
 
         if (conversation.read_up_to_item == ci_id) {
-            conversation.read_up_to_item = -1;
+            conversation.read_up_to_item = fallback_read_up_to_item;
         }
         if (conversation.read_up_to != null && msg_id != null && conversation.read_up_to.id == msg_id) {
             conversation.read_up_to = null;
@@ -362,7 +374,7 @@ public class MessageRetraction : StreamInteractionModule, Object {
         if (conv_mgr != null) {
             foreach (Conversation active_conv in conv_mgr.get_active_conversations()) {
                 if (active_conv.read_up_to_item == ci_id) {
-                    active_conv.read_up_to_item = -1;
+                    active_conv.read_up_to_item = fallback_read_up_to_item;
                 }
                 if (active_conv.read_up_to != null && msg_id != null && active_conv.read_up_to.id == msg_id) {
                     active_conv.read_up_to = null;
