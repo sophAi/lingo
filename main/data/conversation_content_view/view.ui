@@ -99,6 +99,26 @@
                         </property>
                     </object>
                 </child>
+                <child type="overlay">
+                    <object class="GtkRevealer" id="zoom_toast_revealer">
+                        <property name="halign">end</property>
+                        <property name="valign">start</property>
+                        <property name="margin-top">10</property>
+                        <property name="margin-end">14</property>
+                        <property name="can-target">False</property>
+                        <property name="transition-type">crossfade</property>
+                        <property name="transition-duration">150</property>
+                        <property name="reveal-child">False</property>
+                        <property name="child">
+                            <object class="GtkLabel" id="zoom_toast_label">
+                                <property name="label">100%</property>
+                                <style>
+                                    <class name="lingo-zoom-toast"/>
+                                </style>
+                            </object>
+                        </property>
+                    </object>
+                </child>
             </object>
         </child>
     </template>

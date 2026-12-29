@@ -26,6 +26,18 @@ public class ConversationView : Widget {
         this.layout_manager = new BinLayout();
         white_revealer.notify["child-revealed"].connect_after(on_child_revealed_changed);
 
+        EventControllerKey zoom_key_ctrl = new EventControllerKey();
+        zoom_key_ctrl.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        zoom_key_ctrl.key_pressed.connect((keyval, keycode, state) => {
+            Gdk.ModifierType mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK);
+            if (mods == Gdk.ModifierType.CONTROL_MASK && (keyval == Gdk.Key.@0 || keyval == Gdk.Key.KP_0)) {
+                conversation_frame.reset_chatbox_zoom();
+                return true;
+            }
+            return false;
+        });
+        this.add_controller(zoom_key_ctrl);
+
 //        conversation_scrolled.set_child(list_view);
 //        list_view.set_factory(get_item_factory());
 

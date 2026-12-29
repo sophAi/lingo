@@ -142,6 +142,7 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("chatbox-message-spacing", general_page, "chatbox-message-spacing", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-message-style", general_page, "chatbox-message-style", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-bubble-meta-font-size", general_page, "chatbox-bubble-meta-font-size", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("chatbox-zoom-percent", general_page, "chatbox-zoom-percent", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("chatbox-display-days", general_page, "chatbox-display-days", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-bg-color", general_page, "buddy-list-bg-color", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("buddy-list-opacity", general_page, "buddy-list-opacity", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);

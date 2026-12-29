@@ -43,6 +43,7 @@ public class Settings : Object {
         chatbox_message_spacing_ = col_to_int_or_default("chatbox_message_spacing", 4);
         chatbox_message_style_ = normalize_chatbox_message_style(col_to_string_or_default("chatbox_message_style", "line_bubble"));
         chatbox_bubble_meta_font_size_ = col_to_int_or_default("chatbox_bubble_meta_font_size", 10).clamp(6, 20);
+        chatbox_zoom_percent_ = col_to_int_or_default("chatbox_zoom_percent", 100).clamp(50, 250);
         chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 2);
         ui_classic_3d_ = col_to_bool_or_default("ui_classic_3d", true);
         hotkey_chatbox_ = col_to_string_or_default("hotkey_chatbox", "<Super>p");
@@ -396,6 +397,25 @@ public class Settings : Object {
         }
     }
 
+    private int chatbox_zoom_percent_;
+    private uint zoom_persist_timeout_id = 0;
+    public int chatbox_zoom_percent {
+        get { return chatbox_zoom_percent_; }
+        set {
+            int v = value.clamp(50, 250);
+            if (v == chatbox_zoom_percent_) return;
+            chatbox_zoom_percent_ = v;
+            if (zoom_persist_timeout_id != 0) {
+                Source.remove(zoom_persist_timeout_id);
+            }
+            zoom_persist_timeout_id = Timeout.add(250, () => {
+                zoom_persist_timeout_id = 0;
+                upsert_setting("chatbox_zoom_percent", chatbox_zoom_percent_.to_string());
+                return Source.REMOVE;
+            });
+        }
+    }
+
     private int chatbox_message_spacing_;
     public int chatbox_message_spacing {
         get { return chatbox_message_spacing_; }
@@ -675,6 +695,15 @@ public class Settings : Object {
                 .perform();
 
 
+    }
+
+    public override void dispose() {
+        if (zoom_persist_timeout_id != 0) {
+            Source.remove(zoom_persist_timeout_id);
+            zoom_persist_timeout_id = 0;
+            upsert_setting("chatbox_zoom_percent", chatbox_zoom_percent_.to_string());
+        }
+        base.dispose();
     }
 }
 

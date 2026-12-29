@@ -39,6 +39,7 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public int chatbox_message_spacing { get; set; default = 4; }
     public string chatbox_message_style { get; set; default = "line_bubble"; }
     public int chatbox_bubble_meta_font_size { get; set; default = 10; }
+    public int chatbox_zoom_percent { get; set; default = 100; }
     public int chatbox_display_days { get; set; default = 2; }
     public string buddy_list_bg_color { get; set; default = ""; }
     public int buddy_list_opacity { get; set; default = 100; }
@@ -114,6 +115,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Switch classic_3d_switch;
     [GtkChild] private unowned DropDown chatbox_message_style_dropdown;
     [GtkChild] private unowned SpinButton chatbox_bubble_meta_font_size_spin;
+    [GtkChild] private unowned SpinButton chatbox_zoom_percent_spin;
+    [GtkChild] private unowned Button chatbox_zoom_reset_button;
     [GtkChild] private unowned DropDown buddy_font_dropdown;
     [GtkChild] private unowned Button buddy_font_reset_button;
     [GtkChild] private unowned SpinButton buddy_font_size_spin;
@@ -339,6 +342,10 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         buddy_font_size_spin.adjustment = new Adjustment(16, 0, 32, 1, 2, 0);
         chatbox_font_size_spin.adjustment = new Adjustment(15, 0, 32, 1, 2, 0);
         chatbox_bubble_meta_font_size_spin.adjustment = new Adjustment(10, 6, 20, 1, 2, 0);
+        chatbox_zoom_percent_spin.adjustment = new Adjustment(100, 50, 250, 10, 10, 0);
+        chatbox_zoom_reset_button.clicked.connect(() => {
+            if (model != null) model.chatbox_zoom_percent = 100;
+        });
         chatbox_message_spacing_spin.adjustment = new Adjustment(4, 0, 24, 1, 2, 0);
         chatbox_display_days_spin.adjustment = new Adjustment(2, 0, 3650, 1, 7, 0);
         chatbox_input_rows_spin.adjustment = new Adjustment(2, 1, 10, 1, 1, 0);
@@ -1141,6 +1148,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 model.bind_property("cleanup-delete-logs", cleanup_delete_logs_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("cleanup-backup-before", cleanup_backup_before_switch, "active", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("chatbox-bubble-meta-font-size", chatbox_bubble_meta_font_size_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
+                model.bind_property("chatbox-zoom-percent", chatbox_zoom_percent_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("chatbox-message-spacing", chatbox_message_spacing_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("chatbox-display-days", chatbox_display_days_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),
                 model.bind_property("buddy-list-opacity", buddy_opacity_spin, "value", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL),

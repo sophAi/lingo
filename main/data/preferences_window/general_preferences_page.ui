@@ -537,6 +537,33 @@
           </object>
         </child>
         <child>
+          <object class="AdwActionRow" id="chatbox_zoom_percent_row">
+            <property name="title">對話內容縮放比例 (%)</property>
+            <property name="subtitle">在對話視窗按住 Ctrl + 滾輪縮放（Ctrl + 0 還原 100%，不影響輸入框）</property>
+            <property name="activatable-widget">chatbox_zoom_percent_spin</property>
+            <child type="suffix">
+              <object class="GtkBox">
+                <property name="orientation">horizontal</property>
+                <property name="spacing">6</property>
+                <property name="valign">center</property>
+                <child>
+                  <object class="GtkSpinButton" id="chatbox_zoom_percent_spin">
+                    <property name="valign">center</property>
+                    <property name="numeric">True</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkButton" id="chatbox_zoom_reset_button">
+                    <property name="label">重設</property>
+                    <property name="tooltip-text">重設為 100%</property>
+                    <property name="valign">center</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
           <object class="AdwActionRow">
             <property name="title">好友清單字型</property>
             <property name="subtitle">選擇系統字型（支援搜尋；重設恢復系統預設）</property>

@@ -17,6 +17,10 @@ public class ImageAlbumWidget : Box {
     private Gee.List<ulong> transfer_signal_ids = new ArrayList<ulong>();
     private Gee.List<FileTransfer> bound_transfers = new ArrayList<FileTransfer>();
     private HashMap<Widget, int> tile_index_map = new HashMap<Widget, int>();
+    private Gee.List<Overlay> tile_overlays = new ArrayList<Overlay>();
+    private Gee.List<Picture> tile_pictures = new ArrayList<Picture>();
+    private Dino.Entities.Settings? zoom_settings = null;
+    private ulong zoom_notify_id = 0;
 
     public ImageAlbumWidget(Gee.List<FileTransfer> initial_transfers, StreamInteractor stream_interactor) {
         Object(orientation: Orientation.VERTICAL, spacing: 4);
@@ -24,6 +28,12 @@ public class ImageAlbumWidget : Box {
         this.halign = Align.START;
         this.margin_top = 4;
         this.add_css_class("lingo-image-album");
+
+        Dino.Application? app = Dino.Application.get_default();
+        if (app != null && app.settings != null) {
+            zoom_settings = app.settings;
+            zoom_notify_id = zoom_settings.notify["chatbox-zoom-percent"].connect(apply_zoom_size);
+        }
 
         var header = new Box(Orientation.HORIZONTAL, 6);
         header.append(new Image.from_icon_name("image-x-generic-symbolic") { pixel_size = 14 });
@@ -73,8 +83,28 @@ public class ImageAlbumWidget : Box {
         transfer_signal_ids.clear();
     }
 
+    private int get_scaled_tile_size() {
+        int pct = (zoom_settings != null) ? zoom_settings.chatbox_zoom_percent.clamp(50, 250) : 100;
+        return ((int) Math.round(TILE_SIZE * (pct / 100.0))).clamp(58, 260);
+    }
+
+    private void apply_zoom_size() {
+        int sz = get_scaled_tile_size();
+        foreach (Overlay ov in tile_overlays) {
+            ov.width_request = sz;
+            ov.height_request = sz;
+        }
+        foreach (Picture pic in tile_pictures) {
+            pic.width_request = sz;
+            pic.height_request = sz;
+        }
+        grid.queue_resize();
+    }
+
     private void rebuild_grid() {
         tile_index_map.clear();
+        tile_overlays.clear();
+        tile_pictures.clear();
         Widget? child = grid.get_first_child();
         while (child != null) {
             Widget? next = child.get_next_sibling();
@@ -159,18 +189,21 @@ public class ImageAlbumWidget : Box {
     private delegate void RefreshTileFunc();
 
     private Widget build_tile(FileTransfer ft, int tile_idx) {
+        int sz = get_scaled_tile_size();
         var overlay = new Overlay();
         overlay.add_css_class("lingo-album-tile");
         overlay.overflow = Overflow.HIDDEN;
-        overlay.width_request = TILE_SIZE;
-        overlay.height_request = TILE_SIZE;
+        overlay.width_request = sz;
+        overlay.height_request = sz;
 
         var picture = new Picture() {
-            width_request = TILE_SIZE,
-            height_request = TILE_SIZE,
+            width_request = sz,
+            height_request = sz,
             content_fit = ContentFit.COVER,
             can_shrink = true
         };
+        tile_overlays.add(overlay);
+        tile_pictures.add(picture);
         overlay.set_child(picture);
 
         var spinner = new Spinner() { halign = Align.CENTER, valign = Align.CENTER, visible = false };
@@ -253,7 +286,7 @@ public class ImageAlbumWidget : Box {
 
     private async void load_file_thumb(File file, Picture picture) {
         try {
-            Pixbuf? pb = new Pixbuf.from_file_at_scale(file.get_path(), TILE_SIZE * 2, TILE_SIZE * 2, true);
+            Pixbuf? pb = new Pixbuf.from_file_at_scale(file.get_path(), 260, 260, true);
             if (pb != null) {
                 Pixbuf? oriented = pb.apply_embedded_orientation();
                 if (oriented != null) pb = oriented;
@@ -270,6 +303,13 @@ public class ImageAlbumWidget : Box {
     }
 
     public override void dispose() {
+        if (zoom_settings != null && zoom_notify_id != 0) {
+            if (SignalHandler.is_connected(zoom_settings, zoom_notify_id)) {
+                zoom_settings.disconnect(zoom_notify_id);
+            }
+            zoom_notify_id = 0;
+        }
+        zoom_settings = null;
         disconnect_transfer_signals();
         base.dispose();
     }

@@ -19,7 +19,13 @@ public class FileImageWidget : Widget {
     private Overlay overlay = new Overlay();
     private int max_width;
     private int max_height;
+    private int base_max_width;
+    private int base_max_height;
+    private double current_zoom_scale = 1.0;
     private bool is_sticker = false;
+    private FixedRatioPicture? active_picture = null;
+    private Dino.Entities.Settings? zoom_settings = null;
+    private ulong zoom_notify_id = 0;
     private Gdk.PixbufAnimation? gif_animation = null;
     private Gdk.PixbufAnimationIter? gif_iter = null;
     private FixedRatioPicture? gif_picture = null;
@@ -41,10 +47,19 @@ public class FileImageWidget : Widget {
     }
 
     public FileImageWidget(int max_width=240, int max_height=180, bool is_sticker=false) {
+        this.base_max_width = max_width;
+        this.base_max_height = max_height;
         this.max_width = max_width;
         this.max_height = max_height;
         this.is_sticker = is_sticker;
         this.halign = Align.START;
+
+        Dino.Application? app = Dino.Application.get_default();
+        if (app != null && app.settings != null) {
+            zoom_settings = app.settings;
+            zoom_notify_id = zoom_settings.notify["chatbox-zoom-percent"].connect(apply_zoom_size);
+        }
+        apply_zoom_size();
 
         this.add_css_class("file-image-widget");
         if (this.is_sticker) {
@@ -195,9 +210,30 @@ public class FileImageWidget : Widget {
         }
     }
 
+    private int get_scaled_min_dim() {
+        return ((int) Math.round((is_sticker ? 32 : 64) * current_zoom_scale)).clamp(24, 160);
+    }
+
+    private void apply_zoom_size() {
+        if (is_disposed) return;
+        int pct = (zoom_settings != null) ? zoom_settings.chatbox_zoom_percent.clamp(50, 250) : 100;
+        current_zoom_scale = pct / 100.0;
+        this.max_width = ((int) Math.round(base_max_width * current_zoom_scale)).clamp(32, 600);
+        this.max_height = ((int) Math.round(base_max_height * current_zoom_scale)).clamp(32, 480);
+        int scaled_min = get_scaled_min_dim();
+        if (active_picture != null) {
+            active_picture.zoom_scale = current_zoom_scale;
+            active_picture.min_width = scaled_min;
+            active_picture.min_height = scaled_min;
+            active_picture.max_width = this.max_width;
+            active_picture.max_height = this.max_height;
+            active_picture.queue_resize();
+        }
+    }
+
     public async void load_from_file(File file, string file_name) throws GLib.Error {
         if (is_disposed) return;
-        int min_dim = is_sticker ? 32 : 64;
+        int min_dim = get_scaled_min_dim();
         string? file_path = file.get_path();
         bool is_gif = (file_transfer != null && file_transfer.mime_type == "image/gif") || file_name.down().has_suffix(".gif");
         if (is_gif && file_path != null) {
@@ -210,9 +246,10 @@ public class FileImageWidget : Widget {
                     gif_iter = anim.get_iter(null);
                     Gdk.Pixbuf? first_frame = gif_iter.get_pixbuf();
                     if (first_frame != null) {
-                        FixedRatioPicture anim_image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
+                        FixedRatioPicture anim_image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height, zoom_scale=this.current_zoom_scale };
                         anim_image.paintable = Texture.for_pixbuf(first_frame);
                         gif_picture = anim_image;
+                        active_picture = anim_image;
                         stack.add_child(anim_image);
                         stack.set_visible_child(anim_image);
                         start_gif_animation();
@@ -225,7 +262,8 @@ public class FileImageWidget : Widget {
         }
 
         if (is_disposed) return;
-        FixedRatioPicture image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height };
+        FixedRatioPicture image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height, zoom_scale=this.current_zoom_scale };
+        active_picture = image;
 
         // Work-around because Gtk.Picture does not apply the orientation itself
         Gdk.Pixbuf? pixbuf = new Pixbuf.from_file(file_path);
@@ -264,7 +302,9 @@ public class FileImageWidget : Widget {
             throw new Error(-1, 0, "Error scaling preview image");
         }
 
-        FixedRatioPicture image = new FixedRatioPicture() { min_width=64, min_height=64, max_width=this.max_width, max_height=this.max_height };
+        int min_dim = get_scaled_min_dim();
+        FixedRatioPicture image = new FixedRatioPicture() { min_width=min_dim, min_height=min_dim, max_width=this.max_width, max_height=this.max_height, zoom_scale=this.current_zoom_scale };
+        active_picture = image;
         image.paintable = Texture.for_pixbuf(pixbuf);
         stack.add_child(image);
         stack.set_visible_child(image);
@@ -340,6 +380,14 @@ public class FileImageWidget : Widget {
             this.remove_controller(motion_controller);
             motion_controller = null;
         }
+        if (zoom_settings != null && zoom_notify_id != 0) {
+            if (SignalHandler.is_connected(zoom_settings, zoom_notify_id)) {
+                zoom_settings.disconnect(zoom_notify_id);
+            }
+            zoom_notify_id = 0;
+        }
+        zoom_settings = null;
+        active_picture = null;
         gif_iter = null;
         gif_animation = null;
         gif_picture = null;

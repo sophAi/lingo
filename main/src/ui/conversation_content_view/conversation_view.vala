@@ -22,6 +22,8 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     [GtkChild] private unowned Box history_limit_box;
     [GtkChild] private unowned Label history_limit_label;
     [GtkChild] private unowned Button load_older_history_button;
+    [GtkChild] private unowned Revealer zoom_toast_revealer;
+    [GtkChild] private unowned Label zoom_toast_label;
 
     private HashMap<string, Widget> action_buttons = new HashMap<string, Widget>();
     private Gee.List<Dino.Plugins.MessageAction>? message_actions = null;
@@ -52,6 +54,8 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     private Dino.Entities.Settings? app_settings = null;
     private ulong display_days_notify_id = 0;
     private ulong message_style_notify_id = 0;
+    private ulong zoom_notify_id = 0;
+    private uint zoom_toast_timeout_id = 0;
     private bool show_older_history_override = false;
 
     private double? was_value;
@@ -153,7 +157,22 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
         if (app_settings != null) {
             display_days_notify_id = app_settings.notify["chatbox-display-days"].connect(on_chatbox_display_days_changed);
             message_style_notify_id = app_settings.notify["chatbox-message-style"].connect(on_chatbox_message_style_changed);
+            zoom_notify_id = app_settings.notify["chatbox-zoom-percent"].connect(on_chatbox_zoom_changed);
         }
+
+        EventControllerScroll zoom_scroll = new EventControllerScroll(EventControllerScrollFlags.VERTICAL | EventControllerScrollFlags.DISCRETE);
+        zoom_scroll.propagation_phase = Gtk.PropagationPhase.CAPTURE;
+        zoom_scroll.scroll.connect((controller, dx, dy) => {
+            if ((controller.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK) == 0) {
+                return false;
+            }
+            int step = (dy < 0) ? 10 : ((dy > 0) ? -10 : 0);
+            if (step != 0) {
+                adjust_chatbox_zoom(step);
+            }
+            return true;
+        });
+        scrolled.add_controller(zoom_scroll);
 
         // Intercept right-click in CAPTURE phase to block Gtk.Label's built-in clipboard menu
         // and display a clean unified context menu for messages, images, album tiles, and files.
@@ -196,6 +215,16 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
             }
             message_style_notify_id = 0;
         }
+        if (app_settings != null && zoom_notify_id != 0) {
+            if (SignalHandler.is_connected(app_settings, zoom_notify_id)) {
+                app_settings.disconnect(zoom_notify_id);
+            }
+            zoom_notify_id = 0;
+        }
+        if (zoom_toast_timeout_id != 0) {
+            Source.remove(zoom_toast_timeout_id);
+            zoom_toast_timeout_id = 0;
+        }
 
         Dino.Application? app = GLib.Application.get_default() as Dino.Application;
         if (this.conversation != null) {
@@ -233,8 +262,49 @@ public class ConversationView : Widget, Plugins.ConversationItemCollection, Plug
     }
 
     public override void dispose() {
+        if (zoom_toast_timeout_id != 0) {
+            Source.remove(zoom_toast_timeout_id);
+            zoom_toast_timeout_id = 0;
+        }
         dismiss_context_popovers();
         base.dispose();
+    }
+
+    private void adjust_chatbox_zoom(int delta) {
+        if (app_settings == null) return;
+        int target = (app_settings.chatbox_zoom_percent + delta).clamp(50, 250);
+        if (target != app_settings.chatbox_zoom_percent) {
+            app_settings.chatbox_zoom_percent = target;
+        } else {
+            show_zoom_toast(target);
+        }
+    }
+
+    public void reset_chatbox_zoom() {
+        if (app_settings == null) return;
+        if (app_settings.chatbox_zoom_percent != 100) {
+            app_settings.chatbox_zoom_percent = 100;
+        } else {
+            show_zoom_toast(100);
+        }
+    }
+
+    private void on_chatbox_zoom_changed() {
+        if (app_settings == null) return;
+        show_zoom_toast(app_settings.chatbox_zoom_percent.clamp(50, 250));
+    }
+
+    private void show_zoom_toast(int pct) {
+        zoom_toast_label.label = @"$(pct)%";
+        zoom_toast_revealer.reveal_child = true;
+        if (zoom_toast_timeout_id != 0) {
+            Source.remove(zoom_toast_timeout_id);
+        }
+        zoom_toast_timeout_id = Timeout.add(1000, () => {
+            zoom_toast_timeout_id = 0;
+            zoom_toast_revealer.reveal_child = false;
+            return Source.REMOVE;
+        });
     }
 
     private void dismiss_context_popovers() {

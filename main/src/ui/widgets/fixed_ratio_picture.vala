@@ -6,6 +6,7 @@ class Dino.Ui.FixedRatioPicture : Gtk.Widget {
     public int max_width { get; set; default = int.MAX; }
     public int min_height { get; set; default = -1; }
     public int max_height { get; set; default = int.MAX; }
+    public double zoom_scale { get; set; default = 1.0; }
     public File file { get { return inner.file; } set { inner.file = value; } }
     public Gdk.Paintable paintable { get { return inner.paintable; } set { inner.paintable = value; } }
 #if GTK_4_8 && (VALA_0_56_GREATER_5 || VALA_0_58)
@@ -24,6 +25,28 @@ class Dino.Ui.FixedRatioPicture : Gtk.Widget {
         if (width_request != -1 && height_request != -1) {
             width = width_request;
             height = height_request;
+            return;
+        }
+        if (inner.paintable != null && inner.paintable.get_intrinsic_width() > 0 && inner.paintable.get_intrinsic_height() > 0) {
+            double iw = inner.paintable.get_intrinsic_width();
+            double ih = inner.paintable.get_intrinsic_height();
+            double s = zoom_scale.clamp(0.5, 2.5);
+            double tw = iw * s;
+            double th = ih * s;
+            if (max_width > 0 && tw > max_width) {
+                double r = max_width / tw;
+                tw = max_width;
+                th *= r;
+            }
+            if (max_height > 0 && th > max_height) {
+                double r = max_height / th;
+                th = max_height;
+                tw *= r;
+            }
+            int min_w = min_width > 0 ? min_width : 1;
+            int min_h = min_height > 0 ? min_height : 1;
+            width = ((int) Math.round(tw)).clamp(min_w, max_width);
+            height = ((int) Math.round(th)).clamp(min_h, max_height);
             return;
         }
         width = min_width;

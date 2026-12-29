@@ -263,6 +263,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 settings.notify["chatbox-font-family"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-size"].connect(() => apply_font_css());
                 settings.notify["chatbox-bubble-meta-font-size"].connect(() => apply_font_css());
+                settings.notify["chatbox-zoom-percent"].connect(() => apply_font_css());
                 settings.notify["chatbox-message-spacing"].connect(() => apply_font_css());
                 settings.notify["buddy-list-bg-color"].connect(() => apply_window_appearance());
                 settings.notify["buddy-list-opacity"].connect(() => apply_window_appearance());
@@ -699,11 +700,14 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
 
         string chat_family = settings.chatbox_font_family.strip();
         int chat_size = settings.chatbox_font_size;
+        int zoom_pct = settings.chatbox_zoom_percent.clamp(50, 250);
+        double zoom_scale = zoom_pct / 100.0;
+        char fmt_buf[32];
+
+        // Input box uses unscaled base chatbox font settings
         if (chat_family.length > 0 || chat_size >= 8) {
-            css.append(".lingo-chat-window .message-box:not(.lingo-unread-separator-row) label,\n");
             css.append(".lingo-chat-window .dino-chatinput textview,\n");
-            css.append(".lingo-chat-window .dino-chatinput textview text,\n");
-            css.append(".lingo-chat-window .lingo-attention-banner label {\n");
+            css.append(".lingo-chat-window .dino-chatinput textview text {\n");
             if (chat_family.length > 0) {
                 css.append_printf("    font-family: \"%s\";\n", escape_css_string(chat_family));
             }
@@ -713,10 +717,28 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             css.append("}\n");
         }
 
+        // Conversation body scales relative to zoom_scale
+        if (chat_family.length > 0 || chat_size >= 8 || zoom_pct != 100) {
+            css.append(".lingo-chat-window .message-box:not(.lingo-unread-separator-row):not(.lingo-date-separator-row) label,\n");
+            css.append(".lingo-chat-window .lingo-attention-banner label {\n");
+            if (chat_family.length > 0) {
+                css.append_printf("    font-family: \"%s\";\n", escape_css_string(chat_family));
+            }
+            if (chat_size >= 8) {
+                double scaled_chat_pt = chat_size.clamp(8, 32) * zoom_scale;
+                css.append_printf("    font-size: %spt;\n", scaled_chat_pt.format(fmt_buf, "%.2f"));
+            } else if (zoom_pct != 100) {
+                css.append_printf("    font-size: %sem;\n", zoom_scale.format(fmt_buf, "%.2f"));
+            }
+            css.append("}\n");
+        }
+
         int spacing = settings.chatbox_message_spacing.clamp(0, 24);
-        css.append_printf(".lingo-chat-window .message-box.lingo-pidgin-inline {\n    margin-top: %dpx;\n    margin-bottom: %dpx;\n}\n", spacing, spacing);
+        int scaled_spacing = ((int) Math.round(spacing * zoom_scale)).clamp(0, 48);
+        css.append_printf(".lingo-chat-window .message-box.lingo-pidgin-inline {\n    margin-top: %dpx;\n    margin-bottom: %dpx;\n}\n", scaled_spacing, scaled_spacing);
 
         int bubble_meta_size = settings.chatbox_bubble_meta_font_size.clamp(6, 20);
+        double scaled_meta_pt = bubble_meta_size * zoom_scale;
         css.append_printf(
             ".lingo-chat-window .message-box label.lingo-bubble-time,\n" +
             ".lingo-chat-window .message-box label.lingo-bubble-read,\n" +
@@ -726,9 +748,18 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             ".lingo-chat-window label.lingo-bubble-read,\n" +
             ".lingo-chat-window label.lingo-bubble-read-error,\n" +
             ".lingo-chat-window label.lingo-bubble-sender {\n" +
-            "    font-size: %dpt;\n" +
+            "    font-size: %spt;\n" +
             "}\n",
-            bubble_meta_size
+            scaled_meta_pt.format(fmt_buf, "%.2f")
+        );
+
+        double scaled_sep_em = 0.85 * zoom_scale;
+        css.append_printf(
+            ".lingo-chat-window .lingo-date-separator label,\n" +
+            ".lingo-chat-window .dino-unread-line label {\n" +
+            "    font-size: %sem;\n" +
+            "}\n",
+            scaled_sep_em.format(fmt_buf, "%.2f")
         );
 
         last_font_css = css.str;
