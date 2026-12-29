@@ -48,6 +48,9 @@ public class Database {
             error(@"SQLCipher key verification failed for $file_name: %d - %s", db.errcode(), db.errmsg());
         }
 #endif
+        if (db.exec("PRAGMA busy_timeout = 5000;") != Sqlite.OK) {
+            warning(@"SQLite busy_timeout setup failed for $file_name: %d - %s", db.errcode(), db.errmsg());
+        }
         this.tables = tables;
         if (debug) db.trace((message) => print(@"Qlite trace: $message\n"));
         start_migration();
@@ -157,6 +160,9 @@ public class Database {
             throw new DatabaseError.KEY_FAILED("SQLCipher key verification failed for '%s': %d - %s", file_name, db.errcode(), db.errmsg());
         }
 #endif
+        if (db.exec("PRAGMA busy_timeout = 5000;") != Sqlite.OK) {
+            warning(@"SQLite busy_timeout setup failed for '$file_name': %d - %s", db.errcode(), db.errmsg());
+        }
         this.tables = new Table[0];
     }
 
