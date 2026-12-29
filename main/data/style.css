@@ -304,12 +304,30 @@ window.dino-main .dino-chatinput-button button:checked:backdrop {
     color: alpha(@theme_unfocused_selected_bg_color, 0.8);
 }
 
+.lingo-unread-separator-row {
+    margin: 6px 10px;
+}
+
+.dino-unread-line {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+}
+
 .dino-unread-line label {
     color: @theme_selected_bg_color;
+    font-size: 0.85em;
+    font-weight: 600;
+    padding: 0 6px;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
 }
 
 .dino-unread-line separator {
-    background-color: @theme_selected_bg_color;
+    min-height: 1px;
+    background-image: none;
+    background-color: alpha(@theme_selected_bg_color, 0.5);
 }
 
 .dino-chatinput {
@@ -471,6 +489,14 @@ box.dino-input-error .chat-input-status.input-status-highlight-once {
 
 .lingo-avatar-dimmed {
     opacity: 0.45;
+}
+
+headerbar button.lingo-titlebar-avatar-btn,
+button.lingo-titlebar-avatar-btn {
+    padding: 0;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 8px;
 }
 
 .lingo-unread-pill {
@@ -752,6 +778,18 @@ window.lingo-chat-window.lingo-has-bg-image .lingo-bubble-read-error {
     border-radius: 99px;
     padding: 1px 6px;
     margin-bottom: 2px;
+}
+
+window.lingo-chat-window.lingo-has-bg-image .dino-unread-line label {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 4px rgba(255, 255, 255, 0.65);
+}
+
+window.lingo-chat-window.lingo-has-bg-image .dino-unread-line separator {
+    background-color: alpha(@theme_selected_bg_color, 0.78);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 @media (prefers-color-scheme: dark) {

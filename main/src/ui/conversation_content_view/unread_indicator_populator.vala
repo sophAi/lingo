@@ -82,23 +82,24 @@ namespace Dino.Ui.ConversationSummary {
         public void populate_timespan(Conversation conversation, DateTime after, DateTime before) { }
     }
 
-    private class UnreadIndicatorItem : Plugins.MetaConversationItem {
+    internal class UnreadIndicatorItem : Plugins.MetaConversationItem {
         public UnreadIndicatorItem(ContentItem after_item) {
             this.time = after_item.time;
             this.secondary_sort_indicator = int.MAX;
         }
 
         public override Object? get_widget(Plugins.ConversationItemWidgetInterface outer, Plugins.WidgetType type) {
-            Box box = new Box(Orientation.HORIZONTAL, 10) { hexpand=true };
-            box.get_style_context().add_class("dino-unread-line");
+            Box box = new Box(Orientation.HORIZONTAL, 10) { halign = Align.FILL, hexpand = true };
+            box.add_css_class("dino-unread-line");
 
-            Separator sep = new Separator(Orientation.HORIZONTAL) { valign=Align.CENTER, hexpand=true };
-            box.append(sep);
+            Separator left_sep = new Separator(Orientation.HORIZONTAL) { valign = Align.CENTER, hexpand = true };
+            box.append(left_sep);
 
-            Label label = new Label(_("New")) { halign=Align.END, hexpand=false };
-            label.attributes = new Pango.AttrList();
-            label.attributes.insert(Pango.attr_weight_new(Pango.Weight.BOLD));
+            Label label = new Label(_("New")) { halign = Align.CENTER, hexpand = false };
             box.append(label);
+
+            Separator right_sep = new Separator(Orientation.HORIZONTAL) { valign = Align.CENTER, hexpand = true };
+            box.append(right_sep);
 
             return box;
         }

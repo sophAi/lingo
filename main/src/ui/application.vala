@@ -700,7 +700,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         string chat_family = settings.chatbox_font_family.strip();
         int chat_size = settings.chatbox_font_size;
         if (chat_family.length > 0 || chat_size >= 8) {
-            css.append(".lingo-chat-window .message-box label,\n");
+            css.append(".lingo-chat-window .message-box:not(.lingo-unread-separator-row) label,\n");
             css.append(".lingo-chat-window .dino-chatinput textview,\n");
             css.append(".lingo-chat-window .dino-chatinput textview text,\n");
             css.append(".lingo-chat-window .lingo-attention-banner label {\n");
@@ -868,7 +868,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     double lum = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue;
                     string fg = (lum < 0.55) ? "#f0f3f7" : "#1c1e21";
                     css.append_printf(
-                        "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box label {\n" +
+                        "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box:not(.lingo-unread-separator-row) label {\n" +
                         "    color: %s;\n" +
                         "}\n",
                         fg
@@ -892,7 +892,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     "    background-image: none;\n" +
                     "    color: %s;\n" +
                     "}\n" +
-                    "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box label {\n" +
+                    "window.lingo-chat-window:not(.lingo-bubble-mode) .lingo-conversation-area .message-box:not(.lingo-unread-separator-row) label {\n" +
                     "    color: %s;\n" +
                     "}\n" +
                     "window.lingo-chat-window.lingo-bubble-mode .lingo-bubble-time,\n" +

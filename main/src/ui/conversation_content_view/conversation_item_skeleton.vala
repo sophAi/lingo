@@ -90,7 +90,7 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         this.conversation = conversation;
         this.item = item;
         this.content_meta_item = item as ContentMetaItem;
-        this.bubble_mode = is_bubble_mode_active() && !(item is MetaDateItem);
+        this.bubble_mode = is_bubble_mode_active() && (item is ContentMetaItem);
 
         item.bind_property("in-edit-mode", this, "item-in-edit-mode");
         this.notify["item-in-edit-mode"].connect(update_edit_mode);
@@ -281,6 +281,17 @@ public class ConversationItemSkeleton : Plugins.ConversationItemWidgetInterface,
         if (item is MetaDateItem) {
             main_grid.remove_css_class("lingo-pidgin-inline");
             main_grid.add_css_class("lingo-date-separator-row");
+            name_label.visible = false;
+            time_label.visible = false;
+            encryption_image.visible = false;
+            received_image.visible = false;
+            main_grid.remove_css_class("has-skeleton");
+            return;
+        }
+
+        if (item is UnreadIndicatorItem) {
+            main_grid.remove_css_class("lingo-pidgin-inline");
+            main_grid.add_css_class("lingo-unread-separator-row");
             name_label.visible = false;
             time_label.visible = false;
             encryption_image.visible = false;
