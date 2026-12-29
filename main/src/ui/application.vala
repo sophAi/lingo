@@ -986,9 +986,62 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         });
     }
 
+    private delegate void WindowFocusCallback();
+
+    private void present_and_focus_window(Gtk.Window win, uint32 timestamp, owned WindowFocusCallback on_focus) {
+        if (timestamp > 0) {
+            win.present_with_time(timestamp);
+        } else {
+            win.present();
+        }
+        GlobalHotkeyManager.activate_window(win, timestamp);
+        on_focus();
+
+        Idle.add_full(Priority.DEFAULT, () => {
+            if (win.visible) {
+                GlobalHotkeyManager.activate_window(win, timestamp);
+                on_focus();
+            }
+            return Source.REMOVE;
+        });
+
+        ulong active_sig_id = 0;
+        uint cleanup_timeout_id = 0;
+        WindowFocusCallback cb_ref = (owned) on_focus;
+        active_sig_id = win.notify["is-active"].connect(() => {
+            if (!win.is_active) return;
+            if (active_sig_id != 0 && SignalHandler.is_connected(win, active_sig_id)) {
+                win.disconnect(active_sig_id);
+            }
+            active_sig_id = 0;
+            if (cleanup_timeout_id != 0) {
+                Source.remove(cleanup_timeout_id);
+                cleanup_timeout_id = 0;
+            }
+            if (win.visible) {
+                cb_ref();
+            }
+        });
+        cleanup_timeout_id = Timeout.add(300, () => {
+            cleanup_timeout_id = 0;
+            if (active_sig_id != 0 && SignalHandler.is_connected(win, active_sig_id)) {
+                win.disconnect(active_sig_id);
+            }
+            active_sig_id = 0;
+            return Source.REMOVE;
+        });
+    }
+
     public void toggle_chatbox_window(uint32 timestamp = 0) {
         if (last_active_chat_window != null && !chat_windows.values.contains(last_active_chat_window)) {
             last_active_chat_window = null;
+        }
+        foreach (MainWindow win in chat_windows.values) {
+            if (GlobalHotkeyManager.is_window_active(win)) {
+                last_active_chat_window = win;
+                win.set_visible(false);
+                return;
+            }
         }
         if (last_active_chat_window == null && chat_windows.size > 0) {
             foreach (MainWindow win in chat_windows.values) {
@@ -1010,65 +1063,40 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             }
             if (target != null) {
                 MainWindow opened = open_conversation_window(target, true, timestamp);
-                GlobalHotkeyManager.activate_window(opened, timestamp);
-                Idle.add_full(Priority.DEFAULT, () => {
+                present_and_focus_window(opened, timestamp, () => {
                     if (opened.visible && chat_windows.values.contains(opened)) {
-                        GlobalHotkeyManager.activate_window(opened, timestamp);
-                        if (opened.conversation_view != null && opened.conversation_view.chat_input != null) {
-                            opened.conversation_view.chat_input.do_focus();
-                        }
+                        focus_chat_window_input(opened);
                     }
-                    return Source.REMOVE;
                 });
                 return;
             }
             if (buddy_list_window != null) {
-                if (timestamp > 0) {
-                    buddy_list_window.present_with_time(timestamp);
-                } else {
-                    buddy_list_window.present();
-                }
-                GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
+                present_and_focus_window(buddy_list_window, timestamp, () => {
+                    if (buddy_list_window != null && buddy_list_window.visible) {
+                        buddy_list_window.focus_buddy_list();
+                    }
+                });
             }
             return;
         }
         MainWindow target_win = last_active_chat_window;
-        if (!target_win.visible || !target_win.is_active) {
-            if (timestamp > 0) {
-                target_win.present_with_time(timestamp);
-            } else {
-                target_win.present();
+        present_and_focus_window(target_win, timestamp, () => {
+            if (target_win.visible && chat_windows.values.contains(target_win)) {
+                focus_chat_window_input(target_win);
             }
-            GlobalHotkeyManager.activate_window(target_win, timestamp);
-            focus_chat_window_input(target_win);
-            Idle.add_full(Priority.DEFAULT, () => {
-                if (target_win.visible && chat_windows.values.contains(target_win)) {
-                    GlobalHotkeyManager.activate_window(target_win, timestamp);
-                }
-                return Source.REMOVE;
-            });
-        } else {
-            target_win.set_visible(false);
-        }
+        });
     }
 
     public void toggle_buddy_list_window(uint32 timestamp = 0) {
         if (buddy_list_window == null) return;
-        if (!buddy_list_window.visible || !buddy_list_window.is_active) {
-            if (timestamp > 0) {
-                buddy_list_window.present_with_time(timestamp);
-            } else {
-                buddy_list_window.present();
-            }
-            GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
-            Idle.add_full(Priority.DEFAULT, () => {
-                if (buddy_list_window != null && buddy_list_window.visible) {
-                    GlobalHotkeyManager.activate_window(buddy_list_window, timestamp);
-                }
-                return Source.REMOVE;
-            });
-        } else {
+        if (GlobalHotkeyManager.is_window_active(buddy_list_window)) {
             buddy_list_window.set_visible(false);
+        } else {
+            present_and_focus_window(buddy_list_window, timestamp, () => {
+                if (buddy_list_window != null && buddy_list_window.visible) {
+                    buddy_list_window.focus_buddy_list();
+                }
+            });
         }
     }
 

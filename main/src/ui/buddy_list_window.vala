@@ -494,6 +494,36 @@ public class BuddyListWindow : Adw.ApplicationWindow {
         return row;
     }
 
+    public void focus_buddy_list() {
+        buddies_expander.expanded = true;
+        ListBoxRow? row = buddies_list_box.get_selected_row();
+        if (row == null || !row.visible) {
+            row = buddies_list_box.get_row_at_index(0);
+            if (row != null) {
+                buddies_list_box.select_row(row);
+            }
+        }
+        if (row != null) {
+            row.grab_focus();
+            return;
+        }
+        if (conferences_expander.visible) {
+            conferences_expander.expanded = true;
+            ListBoxRow? conf_row = conferences_list_box.get_selected_row();
+            if (conf_row == null || !conf_row.visible) {
+                conf_row = conferences_list_box.get_row_at_index(0);
+                if (conf_row != null) {
+                    conferences_list_box.select_row(conf_row);
+                }
+            }
+            if (conf_row != null) {
+                conf_row.grab_focus();
+                return;
+            }
+        }
+        buddies_list_box.grab_focus();
+    }
+
     private void show_self_avatar_menu() {
         Gee.List<Account> accounts = stream_interactor.get_accounts();
         if (accounts.size == 0) {

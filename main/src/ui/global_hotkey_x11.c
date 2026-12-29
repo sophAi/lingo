@@ -290,6 +290,103 @@ int lingo_x11_hotkey_bind(
     return LINGO_HOTKEY_OK;
 }
 
+static gboolean x11_get_cardinal_prop(Display *dpy, Window win, Atom prop_atom, unsigned long *out_val) {
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long nitems = 0;
+    unsigned long bytes_after = 0;
+    unsigned char *prop = NULL;
+    if (XGetWindowProperty(dpy, win, prop_atom, 0, 1, False, XA_CARDINAL,
+                           &actual_type, &actual_format, &nitems, &bytes_after, &prop) == Success && prop != NULL) {
+        gboolean ok = FALSE;
+        if (actual_type == XA_CARDINAL && actual_format == 32 && nitems >= 1) {
+            *out_val = *(unsigned long *) prop;
+            ok = TRUE;
+        }
+        XFree(prop);
+        return ok;
+    }
+    return FALSE;
+}
+
+static gboolean x11_is_window_minimized(Display *dpy, Window xid) {
+    Atom net_wm_state = XInternAtom(dpy, "_NET_WM_STATE", False);
+    Atom hidden_atom = XInternAtom(dpy, "_NET_WM_STATE_HIDDEN", False);
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long nitems = 0;
+    unsigned long bytes_after = 0;
+    unsigned char *prop = NULL;
+    gboolean minimized = FALSE;
+
+    if (XGetWindowProperty(dpy, xid, net_wm_state, 0, 64, False, XA_ATOM,
+                           &actual_type, &actual_format, &nitems, &bytes_after, &prop) == Success && prop != NULL) {
+        if (actual_type == XA_ATOM && actual_format == 32) {
+            Atom *atoms = (Atom *) prop;
+            for (unsigned long i = 0; i < nitems; i++) {
+                if (atoms[i] == hidden_atom) {
+                    minimized = TRUE;
+                    break;
+                }
+            }
+        }
+        XFree(prop);
+    }
+    return minimized;
+}
+
+gboolean lingo_x11_is_window_active(GtkWindow *window) {
+    if (window == NULL || !gtk_widget_get_visible(GTK_WIDGET(window))) {
+        return FALSE;
+    }
+    if (!GTK_IS_NATIVE(window)) {
+        return gtk_window_is_active(window);
+    }
+    GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
+    if (surface == NULL) {
+        return FALSE;
+    }
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    if (!GDK_IS_X11_SURFACE(surface)) {
+        return gtk_window_is_active(window);
+    }
+    GdkDisplay *display = gdk_surface_get_display(surface);
+    if (display == NULL || !GDK_IS_X11_DISPLAY(display)) {
+        return gtk_window_is_active(window);
+    }
+    Display *xdisplay = gdk_x11_display_get_xdisplay(display);
+    Window xid = gdk_x11_surface_get_xid(surface);
+G_GNUC_END_IGNORE_DEPRECATIONS
+
+    if (xdisplay == NULL || xid == 0) {
+        return gtk_window_is_active(window);
+    }
+
+    if (x11_is_window_minimized(xdisplay, xid)) {
+        return FALSE;
+    }
+
+    Atom net_active_window = XInternAtom(xdisplay, "_NET_ACTIVE_WINDOW", False);
+    Atom actual_type = None;
+    int actual_format = 0;
+    unsigned long nitems = 0;
+    unsigned long bytes_after = 0;
+    unsigned char *prop = NULL;
+    if (XGetWindowProperty(xdisplay, DefaultRootWindow(xdisplay), net_active_window, 0, 1, False, XA_WINDOW,
+                           &actual_type, &actual_format, &nitems, &bytes_after, &prop) == Success && prop != NULL) {
+        gboolean active = FALSE;
+        if (actual_type == XA_WINDOW && actual_format == 32 && nitems >= 1) {
+            Window active_xid = *(Window *) prop;
+            active = (active_xid == xid);
+        }
+        XFree(prop);
+        return active;
+    }
+
+    return gtk_window_is_active(window);
+}
+
 void lingo_x11_activate_window(GtkWindow *window, uint32_t timestamp) {
     if (window == NULL || !GTK_IS_NATIVE(window)) {
         return;
@@ -318,6 +415,26 @@ G_GNUC_END_IGNORE_DEPRECATIONS
         return;
     }
 
+    Window root = DefaultRootWindow(xdisplay);
+    unsigned long cur_desktop = 0;
+    unsigned long win_desktop = 0;
+    Atom net_current_desktop = XInternAtom(xdisplay, "_NET_CURRENT_DESKTOP", False);
+    Atom net_wm_desktop = XInternAtom(xdisplay, "_NET_WM_DESKTOP", False);
+    if (x11_get_cardinal_prop(xdisplay, root, net_current_desktop, &cur_desktop) &&
+        x11_get_cardinal_prop(xdisplay, xid, net_wm_desktop, &win_desktop) &&
+        win_desktop != cur_desktop && win_desktop != 0xFFFFFFFFUL) {
+        XEvent desk_ev;
+        memset(&desk_ev, 0, sizeof(desk_ev));
+        desk_ev.type = ClientMessage;
+        desk_ev.xclient.window = xid;
+        desk_ev.xclient.message_type = net_wm_desktop;
+        desk_ev.xclient.format = 32;
+        desk_ev.xclient.data.l[0] = (long) cur_desktop;
+        desk_ev.xclient.data.l[1] = 2; /* pager / global hotkey indication */
+        XSendEvent(xdisplay, root, False,
+                   SubstructureRedirectMask | SubstructureNotifyMask, &desk_ev);
+    }
+
     Atom net_active_window = XInternAtom(xdisplay, "_NET_ACTIVE_WINDOW", False);
     XEvent xev;
     memset(&xev, 0, sizeof(xev));
@@ -329,9 +446,10 @@ G_GNUC_END_IGNORE_DEPRECATIONS
     xev.xclient.data.l[1] = (long) timestamp;
     xev.xclient.data.l[2] = 0;
 
-    XSendEvent(xdisplay, DefaultRootWindow(xdisplay), False,
+    XSendEvent(xdisplay, root, False,
                SubstructureRedirectMask | SubstructureNotifyMask, &xev);
     XMapRaised(xdisplay, xid);
+    XRaiseWindow(xdisplay, xid);
     XFlush(xdisplay);
 }
 
@@ -343,6 +461,9 @@ void lingo_x11_hotkey_unbind(void *ctx, const char *id) { (void) ctx; (void) id;
 int lingo_x11_hotkey_bind(void *ctx, const char *id, const char *accel, LingoX11HotkeyCallback cb, gpointer user_data) {
     (void) ctx; (void) id; (void) accel; (void) cb; (void) user_data;
     return LINGO_HOTKEY_UNSUPPORTED;
+}
+gboolean lingo_x11_is_window_active(GtkWindow *window) {
+    return window != NULL && gtk_widget_get_visible(GTK_WIDGET(window)) && gtk_window_is_active(window);
 }
 void lingo_x11_activate_window(GtkWindow *window, uint32_t timestamp) {
     (void) window; (void) timestamp;

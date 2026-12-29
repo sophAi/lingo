@@ -26,6 +26,9 @@ private extern int lingo_x11_hotkey_bind(void* ctx, string id, string accel, Nat
 [CCode (cname = "lingo_x11_hotkey_unbind")]
 private extern void lingo_x11_hotkey_unbind(void* ctx, string id);
 
+[CCode (cname = "lingo_x11_is_window_active")]
+private extern bool lingo_x11_is_window_active(Gtk.Window window);
+
 [CCode (cname = "lingo_x11_activate_window")]
 private extern void lingo_x11_activate_window(Gtk.Window window, uint32 timestamp);
 
@@ -112,6 +115,10 @@ public class GlobalHotkeyManager : Object {
             lingo_x11_hotkey_free(x11_ctx);
             x11_ctx = null;
         }
+    }
+
+    public static bool is_window_active(Gtk.Window window) {
+        return lingo_x11_is_window_active(window);
     }
 
     public static void activate_window(Gtk.Window window, uint32 timestamp = 0) {
