@@ -8,3 +8,4 @@ Makefile
 gschemas.compiled
 build-deb/
 dist/
+test_omemo/
