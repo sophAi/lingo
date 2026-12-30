@@ -72,6 +72,7 @@ sources = files(
     'src/ui/conversation_titlebar/menu_entry.vala',
     'src/ui/conversation_titlebar/occupants_entry.vala',
     'src/ui/conversation_titlebar/search_entry.vala',
+    'src/ui/conversation_titlebar/unread_entry.vala',
     'src/ui/conversation_view.vala',
     'src/ui/conversation_view_controller.vala',
     'src/ui/file_send_overlay.vala',

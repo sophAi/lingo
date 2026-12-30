@@ -25,6 +25,7 @@ public class ConversationViewController : Object {
     private uint attention_nudge_timeout_id = 0;
     private Gee.List<Plugins.ConversationTitlebarEntry> titlebar_entries = new ArrayList<Plugins.ConversationTitlebarEntry>();
     private CallTitlebarEntry? call_titlebar_entry = null;
+    private UnreadTitlebarEntry? unread_titlebar_entry = null;
     private ulong received_attention_id = 0;
     private ulong sent_attention_id = 0;
     private ulong room_info_updated_id = 0;
@@ -141,10 +142,12 @@ public class ConversationViewController : Object {
 
         upload_available_id = stream_interactor.get_module(FileManager.IDENTITY).upload_available.connect(update_file_upload_status);
 
-        // Per-window headerbar entries (keep only Call and Search buttons)
+        // Per-window headerbar entries (pack right-to-left: Unread, Call, Search)
         call_titlebar_entry = new CallTitlebarEntry(stream_interactor);
+        unread_titlebar_entry = new UnreadTitlebarEntry(stream_interactor);
         titlebar_entries.add(search_menu_entry);
         titlebar_entries.add(call_titlebar_entry);
+        titlebar_entries.add(unread_titlebar_entry);
         foreach(var entry in titlebar_entries) {
             Widget? button = entry.get_widget(Plugins.WidgetType.GTK4) as Widget;
             if (button == null) {
@@ -224,6 +227,9 @@ public class ConversationViewController : Object {
         unset_conversation();
         if (call_titlebar_entry != null) {
             call_titlebar_entry.cleanup();
+        }
+        if (unread_titlebar_entry != null) {
+            unread_titlebar_entry.cleanup();
         }
         chat_input_controller.cleanup();
         view.conversation_frame.cleanup();

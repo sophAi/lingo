@@ -508,6 +508,30 @@ button.lingo-titlebar-avatar-btn {
     color: @accent_fg_color;
 }
 
+headerbar menubutton.lingo-unread-titlebar-btn > toggle,
+menubutton.lingo-unread-titlebar-btn > toggle {
+    padding-left: 6px;
+    padding-right: 6px;
+    min-width: 0;
+}
+
+menubutton.lingo-unread-titlebar-btn .lingo-unread-pill {
+    font-size: 0.78em;
+    min-height: 16px;
+    padding: 0 5px;
+}
+
+popover.lingo-unread-popover .lingo-unread-popover-header {
+    font-size: 0.85em;
+    font-weight: bold;
+    opacity: 0.75;
+}
+
+popover.lingo-unread-popover button.lingo-unread-popover-item {
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
 popover scrollbar.lingo-emoji-tabs-scrollbar {
     min-height: 8px;
     padding: 0;
