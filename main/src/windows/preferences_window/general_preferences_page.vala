@@ -211,6 +211,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private int last_notif_font_size = 0;
     private Gee.ArrayList<string> font_families = new Gee.ArrayList<string>();
     private Gee.ArrayList<string> monitor_keys = new Gee.ArrayList<string>();
+    private Gee.ArrayList<string> monitor_labels = new Gee.ArrayList<string>();
     private const string[] NOTIF_POS_KEYS = { "bottom-right", "top-right", "bottom-left", "top-left", "top-center", "bottom-center" };
     private const string[] NOTIF_POS_LABELS = { "右下角", "右上角", "左下角", "左上角", "上方置中", "下方置中" };
     private const string[] BG_IMAGE_MODE_KEYS = { "cover", "contain", "repeat" };
@@ -237,7 +238,9 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             if (updating_notif_ui || model == null) return;
             uint sel = notif_position_dropdown.selected;
             if (sel < NOTIF_POS_KEYS.length) {
+                updating_notif_ui = true;
                 model.notif_position = NOTIF_POS_KEYS[sel];
+                updating_notif_ui = false;
             }
         });
 
@@ -245,7 +248,9 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             if (updating_notif_ui || model == null) return;
             uint sel = notif_monitor_dropdown.selected;
             if (sel < monitor_keys.size) {
+                updating_notif_ui = true;
                 model.notif_monitor = monitor_keys[(int) sel];
+                updating_notif_ui = false;
             }
         });
 
@@ -279,7 +284,9 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         notif_font_dropdown.notify["selected"].connect(() => {
             if (updating_notif_ui || model == null) return;
             uint sel = notif_font_dropdown.selected;
+            updating_notif_ui = true;
             model.notif_font_family = (sel > 0 && sel < font_families.size) ? font_families[(int) sel] : "";
+            updating_notif_ui = false;
         });
 
         notif_font_size_spin.value_changed.connect(() => {
@@ -331,12 +338,16 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         custom_emoji_preview_size_dropdown.model = new StringList(CUSTOM_EMOJI_PREVIEW_SIZE_LABELS);
         custom_emoji_preview_size_dropdown.notify["selected"].connect(() => {
             if (updating_emoji_size_ui || model == null) return;
+            updating_emoji_size_ui = true;
             model.custom_emoji_preview_size = preview_size_for_index(custom_emoji_preview_size_dropdown.selected);
+            updating_emoji_size_ui = false;
         });
         chatbox_message_style_dropdown.model = new StringList({ "經典條列 (Pidgin)", "左右氣泡框 (LINE)" });
         chatbox_message_style_dropdown.notify["selected"].connect(() => {
             if (updating_style_ui || model == null) return;
+            updating_style_ui = true;
             model.chatbox_message_style = (chatbox_message_style_dropdown.selected == 1) ? "line_bubble" : "pidgin";
+            updating_style_ui = false;
         });
 
         buddy_font_size_spin.adjustment = new Adjustment(16, 0, 32, 1, 2, 0);
@@ -409,7 +420,9 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             if (updating_appearance_ui || model == null) return;
             uint sel = chatbox_bg_image_mode_dropdown.selected;
             if (sel < BG_IMAGE_MODE_KEYS.length) {
+                updating_appearance_ui = true;
                 model.chatbox_bg_image_mode = BG_IMAGE_MODE_KEYS[sel];
+                updating_appearance_ui = false;
             }
         });
         chatbox_bg_image_choose_button.clicked.connect(on_choose_chatbox_bg_image);
@@ -443,13 +456,17 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         buddy_font_dropdown.notify["selected"].connect(() => {
             if (updating_font_ui || model == null) return;
             uint sel = buddy_font_dropdown.selected;
+            updating_font_ui = true;
             model.buddy_list_font_family = (sel > 0 && sel < font_families.size) ? font_families[(int) sel] : "";
+            updating_font_ui = false;
         });
 
         chatbox_font_dropdown.notify["selected"].connect(() => {
             if (updating_font_ui || model == null) return;
             uint sel = chatbox_font_dropdown.selected;
+            updating_font_ui = true;
             model.chatbox_font_family = (sel > 0 && sel < font_families.size) ? font_families[(int) sel] : "";
+            updating_font_ui = false;
         });
 
         buddy_font_size_spin.value_changed.connect(() => {
@@ -689,14 +706,14 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     }
 
     private void populate_notif_monitor_dropdown(string? saved_key) {
-        monitor_keys.clear();
-        var list = new StringList(null);
+        var new_keys = new Gee.ArrayList<string>();
+        var new_labels = new Gee.ArrayList<string>();
 
-        monitor_keys.add("");
-        list.append("自動（主螢幕）");
+        new_keys.add("");
+        new_labels.add("自動（主螢幕）");
 
-        monitor_keys.add("cursor");
-        list.append("跟隨滑鼠游標");
+        new_keys.add("cursor");
+        new_labels.add("跟隨滑鼠游標");
 
         var display = Gdk.Display.get_default();
         if (display != null) {
@@ -708,19 +725,38 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                 string? conn = m.get_connector();
                 if (conn == null || conn.strip().length == 0) continue;
                 string key = conn.strip();
-                if (monitor_keys.contains(key)) continue;
+                if (new_keys.contains(key)) continue;
                 Gdk.Rectangle geom = m.get_geometry();
-                monitor_keys.add(key);
-                list.append("%s (%d×%d)".printf(key, geom.width, geom.height));
+                new_keys.add(key);
+                new_labels.add("%s (%d×%d)".printf(key, geom.width, geom.height));
             }
         }
 
         string saved = (saved_key ?? "").strip();
-        if (saved.length > 0 && !monitor_keys.contains(saved)) {
-            monitor_keys.add(saved);
-            list.append("%s（目前未連接）".printf(saved));
+        if (saved.length > 0 && !new_keys.contains(saved)) {
+            new_keys.add(saved);
+            new_labels.add("%s（目前未連接）".printf(saved));
         }
 
+        bool unchanged = (notif_monitor_dropdown.model != null &&
+                          new_keys.size == monitor_keys.size &&
+                          new_labels.size == monitor_labels.size);
+        if (unchanged) {
+            for (int i = 0; i < new_keys.size; i++) {
+                if (new_keys[i] != monitor_keys[i] || new_labels[i] != monitor_labels[i]) {
+                    unchanged = false;
+                    break;
+                }
+            }
+        }
+        if (unchanged) return;
+
+        monitor_keys = new_keys;
+        monitor_labels = new_labels;
+        var list = new StringList(null);
+        for (int i = 0; i < monitor_labels.size; i++) {
+            list.append(monitor_labels[i]);
+        }
         notif_monitor_dropdown.model = list;
     }
 
