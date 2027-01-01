@@ -253,6 +253,114 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                         "    padding: 0;\n" +
                         "    margin: 0;\n" +
                         "    border: none;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover > contents {\n" +
+                        "    background-color: #ffffff;\n" +
+                        "    background-image: none;\n" +
+                        "    color: #1e1e1e;\n" +
+                        "    border: 1px solid rgba(0, 0, 0, 0.22);\n" +
+                        "    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.20);\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover > arrow {\n" +
+                        "    background-color: #ffffff;\n" +
+                        "    background-image: none;\n" +
+                        "    border: 1px solid rgba(0, 0, 0, 0.22);\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover scrolledwindow,\n" +
+                        "popover.lingo-emoji-popover scrolledwindow > viewport,\n" +
+                        "popover.lingo-emoji-popover flowbox {\n" +
+                        "    background-color: transparent;\n" +
+                        "    background-image: none;\n" +
+                        "    color: #1e1e1e;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover label {\n" +
+                        "    color: #1e1e1e;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover label.dim-label {\n" +
+                        "    color: #5c636a;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover separator {\n" +
+                        "    background-color: rgba(0, 0, 0, 0.12);\n" +
+                        "    background-image: none;\n" +
+                        "    border: none;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover entry {\n" +
+                        "    background-color: #f3f4f6;\n" +
+                        "    background-image: none;\n" +
+                        "    color: #1e1e1e;\n" +
+                        "    caret-color: #1e1e1e;\n" +
+                        "    border: 1px solid #c2c6cc;\n" +
+                        "    border-radius: 6px;\n" +
+                        "    box-shadow: none;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover entry:focus-within {\n" +
+                        "    background-color: #ffffff;\n" +
+                        "    border-color: #3584e4;\n" +
+                        "    box-shadow: 0 0 0 1px rgba(53, 132, 228, 0.25);\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover entry text,\n" +
+                        "popover.lingo-emoji-popover entry image {\n" +
+                        "    color: #1e1e1e;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover entry placeholder {\n" +
+                        "    color: #6b7280;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button {\n" +
+                        "    background-color: transparent;\n" +
+                        "    background-image: none;\n" +
+                        "    color: #1e1e1e;\n" +
+                        "    border: 1px solid transparent;\n" +
+                        "    box-shadow: none;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button:hover {\n" +
+                        "    background-color: #eaf1fa;\n" +
+                        "    border-color: #c5daf2;\n" +
+                        "    color: #143a66;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button:active,\n" +
+                        "popover.lingo-emoji-popover button:checked {\n" +
+                        "    background-color: #dce8f6;\n" +
+                        "    border-color: #9bc0e8;\n" +
+                        "    color: #143a66;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-action-btn {\n" +
+                        "    background-color: #f3f4f6;\n" +
+                        "    border: 1px solid #c2c6cc;\n" +
+                        "    color: #1e1e1e;\n" +
+                        "    border-radius: 5px;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-action-btn:hover {\n" +
+                        "    background-color: #eaf1fa;\n" +
+                        "    border-color: #7aa7d9;\n" +
+                        "    color: #143a66;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover .lingo-emoji-tabs-bar {\n" +
+                        "    background-color: #f5f6f8;\n" +
+                        "    border-radius: 6px;\n" +
+                        "    padding: 3px 4px;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-tab-btn {\n" +
+                        "    padding: 3px 8px;\n" +
+                        "    border-radius: 5px;\n" +
+                        "    color: #2a2e33;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-tab-btn:checked {\n" +
+                        "    background-color: #dce8f6;\n" +
+                        "    border-color: #9bc0e8;\n" +
+                        "    color: #143a66;\n" +
+                        "    font-weight: bold;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-cell-btn {\n" +
+                        "    padding: 2px;\n" +
+                        "    border-radius: 6px;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover button.lingo-emoji-cell-btn:hover {\n" +
+                        "    background-color: #eaf1fa;\n" +
+                        "    border-color: #c5daf2;\n" +
+                        "}\n" +
+                        "popover.lingo-emoji-popover flowboxchild:hover {\n" +
+                        "    background-color: #eaf1fa;\n" +
+                        "    border-radius: 6px;\n" +
                         "}\n"
                     );
                     StyleContext.add_provider_for_display(display, compact_sb_provider, STYLE_PROVIDER_PRIORITY_USER + 10);

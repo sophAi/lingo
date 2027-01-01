@@ -73,6 +73,7 @@ public class View : Box {
         emoji_button.set_popover(custom_emoji_popover);
 
         system_emoji_chooser = new EmojiChooser();
+        system_emoji_chooser.add_css_class("lingo-emoji-popover");
         system_emoji_chooser.set_parent(this);
         system_emoji_chooser.emoji_picked.connect((emoji) => {
             chat_text_view.text_view.buffer.insert_at_cursor(emoji, emoji.data.length);

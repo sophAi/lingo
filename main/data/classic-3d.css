@@ -257,3 +257,140 @@ window.lingo-classic-3d scrollbar slider:hover {
     background-image: linear-gradient(to right, #dce6f2, #b8cade 60%, #a2bad4);
     border-color: #5c7ea3;
 }
+
+/* White-background popovers so dark system themes never cause black-on-black text */
+window.lingo-classic-3d popover > contents {
+    background-color: #ffffff;
+    background-image: none;
+    color: #1e1e1e;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+window.lingo-classic-3d popover > arrow {
+    background-color: #ffffff;
+    background-image: none;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+window.lingo-classic-3d popover scrolledwindow,
+window.lingo-classic-3d popover scrolledwindow > viewport,
+window.lingo-classic-3d popover list,
+window.lingo-classic-3d popover listview {
+    background-color: transparent;
+    background-image: none;
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d popover separator {
+    background-color: rgba(0, 0, 0, 0.12);
+    background-image: none;
+    border: none;
+}
+
+window.lingo-classic-3d popover .dim-label {
+    color: #5c636a;
+}
+
+window.lingo-classic-3d popover modelbutton {
+    color: #1e1e1e;
+    background-image: none;
+    border-radius: 4px;
+}
+
+window.lingo-classic-3d popover modelbutton:hover {
+    background-color: #e8f0fa;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover button:not(.suggested-action):not(.destructive-action),
+window.lingo-classic-3d .lingo-chat-toolbar popover button:not(.suggested-action):not(.destructive-action) {
+    background-color: #f3f4f6;
+    background-image: none;
+    border: 1px solid #c2c6cc;
+    box-shadow: none;
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d popover button:not(.suggested-action):not(.destructive-action):hover,
+window.lingo-classic-3d .lingo-chat-toolbar popover button:not(.suggested-action):not(.destructive-action):hover {
+    background-color: #e8f0fa;
+    background-image: none;
+    border-color: #7aa7d9;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover button:not(.suggested-action):not(.destructive-action):active,
+window.lingo-classic-3d popover button:not(.suggested-action):not(.destructive-action):checked,
+window.lingo-classic-3d .lingo-chat-toolbar popover button:not(.suggested-action):not(.destructive-action):active,
+window.lingo-classic-3d .lingo-chat-toolbar popover button:not(.suggested-action):not(.destructive-action):checked {
+    background-color: #dce8f6;
+    background-image: none;
+    border-color: #9bc0e8;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover button.flat,
+window.lingo-classic-3d popover button.lingo-unread-popover-item,
+window.lingo-classic-3d .lingo-chat-toolbar popover button.flat {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    box-shadow: none;
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d popover button.flat:hover,
+window.lingo-classic-3d popover button.lingo-unread-popover-item:hover,
+window.lingo-classic-3d .lingo-chat-toolbar popover button.flat:hover {
+    background-color: #e8f0fa;
+    background-image: none;
+    border-color: transparent;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover button.flat:active,
+window.lingo-classic-3d popover button.flat:checked,
+window.lingo-classic-3d popover button.lingo-unread-popover-item:active,
+window.lingo-classic-3d popover button.lingo-unread-popover-item:checked,
+window.lingo-classic-3d .lingo-chat-toolbar popover button.flat:active,
+window.lingo-classic-3d .lingo-chat-toolbar popover button.flat:checked {
+    background-color: #dce8f6;
+    background-image: none;
+    border-color: transparent;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover row:hover {
+    background-color: #e8f0fa;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover row:selected {
+    background-color: #dce8f6;
+    color: #143a66;
+}
+
+window.lingo-classic-3d popover entry {
+    background-color: #f3f4f6;
+    background-image: none;
+    border: 1px solid #c2c6cc;
+    box-shadow: none;
+    color: #1e1e1e;
+    caret-color: #1e1e1e;
+}
+
+window.lingo-classic-3d popover entry:focus-within {
+    background-color: #ffffff;
+    border-color: #3584e4;
+    box-shadow: 0 0 0 1px rgba(53, 132, 228, 0.25);
+}
+
+window.lingo-classic-3d popover entry text,
+window.lingo-classic-3d popover entry image {
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d popover entry placeholder {
+    color: #6b7280;
+}

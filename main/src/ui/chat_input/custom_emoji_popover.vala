@@ -321,6 +321,7 @@ public class CustomEmojiPopover : Gtk.Popover {
     public CustomEmojiPopover(CustomEmojiManager manager) {
         this.manager = manager;
         this.custom_preview_size = manager.get_preview_size().clamp(40, 160);
+        this.add_css_class("lingo-emoji-popover");
 
         root = new Box(Orientation.VERTICAL, 6) {
             width_request = 400,
@@ -344,6 +345,7 @@ public class CustomEmojiPopover : Gtk.Popover {
             tooltip_text = "重新掃描表情包目錄"
         };
         refresh_btn.add_css_class("flat");
+        refresh_btn.add_css_class("lingo-emoji-tool-btn");
         refresh_btn.clicked.connect(() => {
             manager.reload();
         });
@@ -352,6 +354,7 @@ public class CustomEmojiPopover : Gtk.Popover {
             tooltip_text = "開啟表情包資料夾"
         };
         open_btn.add_css_class("flat");
+        open_btn.add_css_class("lingo-emoji-tool-btn");
         open_btn.clicked.connect(() => {
             manager.open_emoji_folder();
         });
@@ -433,6 +436,7 @@ public class CustomEmojiPopover : Gtk.Popover {
         var empty_open_btn = new Button.with_label("開啟表情包資料夾") {
             halign = Align.CENTER
         };
+        empty_open_btn.add_css_class("lingo-emoji-action-btn");
         empty_open_btn.clicked.connect(() => {
             manager.open_emoji_folder();
         });
@@ -454,6 +458,7 @@ public class CustomEmojiPopover : Gtk.Popover {
         var more_btn = new Button.with_label("更多…") {
             tooltip_text = "開啟系統完整 Emoji 選擇器"
         };
+        more_btn.add_css_class("lingo-emoji-action-btn");
         more_btn.clicked.connect(() => {
             open_system_emoji_requested();
         });
@@ -480,8 +485,11 @@ public class CustomEmojiPopover : Gtk.Popover {
         tabs_scroll.hadjustment.notify["page-size"].connect(schedule_hbar_sync);
         tabs_scroll.hadjustment.changed.connect(schedule_hbar_sync);
         tabs_hscrollbar.visible = false;
-        root.append(tabs_scroll);
-        root.append(tabs_hscrollbar);
+        var tabs_bar = new Box(Orientation.VERTICAL, 2);
+        tabs_bar.add_css_class("lingo-emoji-tabs-bar");
+        tabs_bar.append(tabs_scroll);
+        tabs_bar.append(tabs_hscrollbar);
+        root.append(tabs_bar);
 
         this.child = root;
 
@@ -617,6 +625,7 @@ public class CustomEmojiPopover : Gtk.Popover {
             active = (active_tab == tab_id)
         };
         btn.add_css_class("flat");
+        btn.add_css_class("lingo-emoji-tab-btn");
         btn.toggled.connect(() => {
             if (updating_tabs) return;
             if (btn.active) {
@@ -699,6 +708,7 @@ public class CustomEmojiPopover : Gtk.Popover {
             tooltip_text = tooltip
         };
         btn.add_css_class("flat");
+        btn.add_css_class("lingo-emoji-cell-btn");
         string captured = emoji;
         btn.clicked.connect(() => {
             unicode_emoji_selected(captured);
@@ -733,6 +743,7 @@ public class CustomEmojiPopover : Gtk.Popover {
             tooltip_text = it.is_gif ? @"$(it.name) (GIF)" : it.name
         };
         btn.add_css_class("flat");
+        btn.add_css_class("lingo-emoji-cell-btn");
         CustomEmojiItem captured = it;
         btn.clicked.connect(() => {
             emoji_selected(captured);
