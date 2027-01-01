@@ -909,8 +909,8 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 string hex = CustomPopupNotifier.format_rgba_hex(rgba);
                 double lum = 0.299 * rgba.red + 0.587 * rgba.green + 0.114 * rgba.blue;
                 bool dark = lum < 0.55;
-                string fg = dark ? "#f0f3f7" : "#1c1e21";
-                string muted = dark ? "rgba(240, 243, 247, 0.72)" : "rgba(28, 30, 33, 0.65)";
+                string fg = dark ? "#f0f3f7" : "#000000";
+                string muted = dark ? "rgba(240, 243, 247, 0.72)" : "#666666";
                 string hover_bg = dark ? "rgba(255, 255, 255, 0.10)" : "rgba(0, 0, 0, 0.06)";
                 string sel_bg = dark ? "rgba(96, 158, 224, 0.35)" : "rgba(74, 134, 198, 0.25)";
 
@@ -925,12 +925,13 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     "}\n" +
                     "window.lingo-buddy-list expander > title,\n" +
                     "window.lingo-buddy-list expander > title > label,\n" +
-                    "window.lingo-buddy-list .lingo-buddy-row label {\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row label:not(.lingo-unread-pill) {\n" +
                     "    color: %s;\n" +
                     "}\n" +
                     "window.lingo-buddy-list .lingo-buddy-row .dim-label,\n" +
                     "window.lingo-buddy-list .lingo-buddy-row .caption {\n" +
                     "    color: %s;\n" +
+                    "    opacity: 1;\n" +
                     "}\n" +
                     "window.lingo-buddy-list .lingo-buddy-row:hover {\n" +
                     "    background-color: %s;\n" +
@@ -940,7 +941,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     "    background-color: %s;\n" +
                     "    background-image: none;\n" +
                     "}\n" +
-                    "window.lingo-buddy-list .lingo-buddy-row:selected label {\n" +
+                    "window.lingo-buddy-list .lingo-buddy-row:selected label:not(.lingo-unread-pill) {\n" +
                     "    color: %s;\n" +
                     "}\n",
                     hex, fg, fg, muted, hover_bg, sel_bg, fg

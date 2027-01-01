@@ -86,17 +86,30 @@ window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-listbox {
     border: 1px solid #a4a4a4;
     border-radius: 3px;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.10);
+    color: #000000;
 }
 
-window.lingo-classic-3d.lingo-buddy-list expander > title {
+window.lingo-classic-3d.lingo-buddy-list expander > title,
+window.lingo-classic-3d.lingo-buddy-list expander > title > label {
     padding: 2px 4px;
-    color: #262626;
+    color: #111111;
 }
 
 window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row {
     border-radius: 3px;
     border: 1px solid transparent;
     padding: 2px 4px;
+    color: #000000;
+}
+
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row label:not(.lingo-unread-pill):not(.dim-label):not(.caption) {
+    color: #000000;
+}
+
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row label.dim-label,
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row label.caption {
+    color: #666666;
+    opacity: 1;
 }
 
 window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:hover {
@@ -107,18 +120,29 @@ window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:hover {
 window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:selected {
     background-image: linear-gradient(to right, #97acc4, #b4c4d6 68%, #dde4ec);
     border-color: #7c93ad;
-    color: #101010;
+    color: #000000;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
-window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:selected label {
-    color: #101010;
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:selected label:not(.lingo-unread-pill) {
+    color: #000000;
+}
+
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:selected label.dim-label,
+window.lingo-classic-3d.lingo-buddy-list .lingo-buddy-row:selected label.caption {
+    color: #3a3f45;
+    opacity: 1;
 }
 
 window.lingo-classic-3d.lingo-buddy-list .lingo-status-box {
     background-image: linear-gradient(to bottom, #e0e0e0, #cfcfcf);
     border-top: 1px solid #a0a0a0;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d.lingo-buddy-list .lingo-status-box dropdown > button label {
+    color: #1e1e1e;
 }
 
 /* Recessed entries & spin buttons */
@@ -129,6 +153,15 @@ window.lingo-classic-3d spinbutton {
     border-radius: 3px;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
     color: #1e1e1e;
+}
+
+window.lingo-classic-3d entry text,
+window.lingo-classic-3d entry image {
+    color: #1e1e1e;
+}
+
+window.lingo-classic-3d entry placeholder {
+    color: #6b7280;
 }
 
 window.lingo-classic-3d entry:focus-within,
