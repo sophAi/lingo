@@ -46,6 +46,7 @@ public class Settings : Object {
         chatbox_zoom_percent_ = col_to_int_or_default("chatbox_zoom_percent", 100).clamp(50, 250);
         chatbox_display_days_ = col_to_int_or_default("chatbox_display_days", 2);
         ui_classic_3d_ = col_to_bool_or_default("ui_classic_3d", true);
+        ui_color_scheme_ = normalize_ui_color_scheme(col_to_string_or_default("ui_color_scheme", "light"));
         hotkey_chatbox_ = col_to_string_or_default("hotkey_chatbox", "<Super>p");
         hotkey_buddy_list_ = col_to_string_or_default("hotkey_buddy_list", "<Super>b");
         notif_custom_popup_ = col_to_bool_or_default("notif_custom_popup", true);
@@ -432,6 +433,22 @@ public class Settings : Object {
     public bool ui_classic_3d {
         get { return ui_classic_3d_; }
         set { upsert_setting("ui_classic_3d", value.to_string()); ui_classic_3d_ = value; }
+    }
+
+    public static string normalize_ui_color_scheme(string? v) {
+        string norm = (v ?? "").strip().down();
+        if (norm == "dark" || norm == "system") return norm;
+        return "light";
+    }
+
+    private string ui_color_scheme_;
+    public string ui_color_scheme {
+        get { return ui_color_scheme_; }
+        set {
+            string v = normalize_ui_color_scheme(value);
+            upsert_setting("ui_color_scheme", v);
+            ui_color_scheme_ = v;
+        }
     }
 
     private string hotkey_chatbox_;

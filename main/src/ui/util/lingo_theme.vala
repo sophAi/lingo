@@ -61,11 +61,20 @@ public class LingoTheme {
         );
     }
 
+    public static bool is_dark_active() {
+        return Adw.StyleManager.get_default().dark;
+    }
+
     public static void apply_window_class(Gtk.Window window) {
         if (is_classic_3d()) {
             window.add_css_class("lingo-classic-3d");
         } else {
             window.remove_css_class("lingo-classic-3d");
+        }
+        if (is_dark_active()) {
+            window.add_css_class("lingo-dark");
+        } else {
+            window.remove_css_class("lingo-dark");
         }
     }
 

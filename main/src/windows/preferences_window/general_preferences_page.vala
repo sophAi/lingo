@@ -29,6 +29,7 @@ public class Dino.Ui.ViewModel.GeneralPreferencesPage : Object {
     public bool sound_call_ringtone { get; set; default = true; }
     public NotificationEvents? notification_events { get; set; }
     public bool ui_classic_3d { get; set; default = true; }
+    public string ui_color_scheme { get; set; default = "light"; }
     public string hotkey_chatbox { get; set; default = "<Super>p"; }
     public string hotkey_buddy_list { get; set; default = "<Super>b"; }
     public GlobalHotkeyManager? hotkey_manager { get; set; }
@@ -113,6 +114,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     [GtkChild] private unowned Switch sound_call_ringtone_switch;
     [GtkChild] private unowned Button sound_call_ringtone_preview_button;
     [GtkChild] private unowned Switch classic_3d_switch;
+    [GtkChild] private unowned DropDown color_scheme_dropdown;
     [GtkChild] private unowned DropDown chatbox_message_style_dropdown;
     [GtkChild] private unowned SpinButton chatbox_bubble_meta_font_size_spin;
     [GtkChild] private unowned SpinButton chatbox_zoom_percent_spin;
@@ -195,6 +197,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private bool updating_appearance_ui = false;
     private bool updating_emoji_size_ui = false;
     private bool updating_style_ui = false;
+    private bool updating_color_scheme_ui = false;
     private Gdk.RGBA notif_swatch_rgba = Gdk.RGBA();
     private Gdk.RGBA buddy_swatch_rgba = Gdk.RGBA();
     private Gdk.RGBA chatbox_swatch_rgba = Gdk.RGBA();
@@ -216,6 +219,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
     private const string[] NOTIF_POS_LABELS = { "右下角", "右上角", "左下角", "左上角", "上方置中", "下方置中" };
     private const string[] BG_IMAGE_MODE_KEYS = { "cover", "contain", "repeat" };
     private const string[] BG_IMAGE_MODE_LABELS = { "滿版填滿", "完整置中", "磁磚平鋪" };
+    private const string[] COLOR_SCHEME_KEYS = { "light", "dark", "system" };
+    private const string[] COLOR_SCHEME_LABELS = { "淺色（預設）", "深色 (Dark)", "跟隨系統" };
     private const int[] CUSTOM_EMOJI_PREVIEW_SIZES = { 48, 64, 80, 96, 112, 128 };
     private const string[] CUSTOM_EMOJI_PREVIEW_SIZE_LABELS = {
         "小 (48px)",
@@ -233,6 +238,16 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         configure_font_dropdown(notif_font_dropdown);
         notif_position_dropdown.model = new StringList(NOTIF_POS_LABELS);
         populate_notif_monitor_dropdown(null);
+        color_scheme_dropdown.model = new StringList(COLOR_SCHEME_LABELS);
+        color_scheme_dropdown.notify["selected"].connect(() => {
+            if (updating_color_scheme_ui || model == null) return;
+            uint sel = color_scheme_dropdown.selected;
+            if (sel < COLOR_SCHEME_KEYS.length) {
+                updating_color_scheme_ui = true;
+                model.ui_color_scheme = COLOR_SCHEME_KEYS[sel];
+                updating_color_scheme_ui = false;
+            }
+        });
 
         notif_position_dropdown.notify["selected"].connect(() => {
             if (updating_notif_ui || model == null) return;
@@ -1110,6 +1125,21 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
         updating_style_ui = false;
     }
 
+    private static uint index_for_color_scheme(string? scheme) {
+        string norm = Dino.Entities.Settings.normalize_ui_color_scheme(scheme);
+        for (int i = 0; i < COLOR_SCHEME_KEYS.length; i++) {
+            if (COLOR_SCHEME_KEYS[i] == norm) return (uint) i;
+        }
+        return 0;
+    }
+
+    private void sync_color_scheme_from_model() {
+        if (model == null) return;
+        updating_color_scheme_ui = true;
+        color_scheme_dropdown.selected = index_for_color_scheme(model.ui_color_scheme);
+        updating_color_scheme_ui = false;
+    }
+
     private void sync_custom_emoji_size_from_model() {
         if (model == null) return;
         updating_emoji_size_ui = true;
@@ -1217,6 +1247,8 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
                     sync_custom_emoji_size_from_model();
                 } else if (!updating_style_ui && pspec.name == "chatbox-message-style") {
                     sync_message_style_from_model();
+                } else if (!updating_color_scheme_ui && pspec.name == "ui-color-scheme") {
+                    sync_color_scheme_from_model();
                 } else if (!updating_appearance_ui && (pspec.name == "buddy-list-bg-color" || pspec.name == "buddy-list-opacity" ||
                            pspec.name == "chatbox-bg-color" || pspec.name == "chatbox-opacity" ||
                            pspec.name == "chatbox-bg-image" || pspec.name == "chatbox-bg-image-mode" ||
@@ -1251,6 +1283,7 @@ public class Dino.Ui.GeneralPreferencesPage : Adw.PreferencesPage {
             refresh_custom_emoji_label();
             sync_custom_emoji_size_from_model();
             sync_message_style_from_model();
+            sync_color_scheme_from_model();
             refresh_maintenance_labels();
             refresh_hotkey_widgets();
             update_busy_sensitivity();

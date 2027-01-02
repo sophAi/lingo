@@ -502,6 +502,17 @@
         <property name="title">介面字型與排版</property>
         <child>
           <object class="AdwActionRow">
+            <property name="title">外觀色彩模式</property>
+            <property name="subtitle">切換淺色、深色或跟隨系統主題（即時套用；表情面板維持白底）</property>
+            <child type="suffix">
+              <object class="GtkDropDown" id="color_scheme_dropdown">
+                <property name="valign">center</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwActionRow">
             <property name="title">經典立體風格 (Pidgin / Oxygen)</property>
             <property name="subtitle">啟用立體按鈕、銀灰邊框與 Pidgin 彩色立體圖示；關閉則恢復現代扁平 Adwaita 風格</property>
             <property name="activatable-widget">classic_3d_switch</property>

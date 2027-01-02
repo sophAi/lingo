@@ -116,6 +116,7 @@ public class Dino.Ui.ViewModel.PreferencesWindow : Object {
         settings.bind_property("tray-blink-new-message", general_page, "tray-blink-new-message", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("mute-sounds", general_page, "mute-sounds", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         settings.bind_property("ui-classic-3d", general_page, "ui-classic-3d", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
+        settings.bind_property("ui-color-scheme", general_page, "ui-color-scheme", BindingFlags.SYNC_CREATE | BindingFlags.BIDIRECTIONAL);
         Dino.Ui.Application? ui_app = GLib.Application.get_default() as Dino.Ui.Application;
         if (ui_app != null) {
             general_page.hotkey_manager = ui_app.hotkey_manager;

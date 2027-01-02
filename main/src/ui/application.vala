@@ -366,6 +366,11 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     StyleContext.add_provider_for_display(display, compact_sb_provider, STYLE_PROVIDER_PRIORITY_USER + 10);
                 }
                 settings.notify["ui-classic-3d"].connect(() => apply_classic_theme());
+                settings.notify["ui-color-scheme"].connect(() => apply_color_scheme());
+                Adw.StyleManager.get_default().notify["dark"].connect(() => {
+                    apply_classic_theme();
+                    apply_window_appearance();
+                });
                 settings.notify["buddy-list-font-family"].connect(() => apply_font_css());
                 settings.notify["buddy-list-font-size"].connect(() => apply_font_css());
                 settings.notify["chatbox-font-family"].connect(() => apply_font_css());
@@ -382,9 +387,8 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 settings.notify["chatbox-input-bg-color"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-input-opacity"].connect(() => apply_window_appearance());
                 settings.notify["chatbox-message-style"].connect(() => apply_window_appearance());
-                apply_classic_theme();
+                apply_color_scheme();
                 apply_font_css();
-                apply_window_appearance();
                 stream_interactor.get_module(ConversationManager.IDENTITY).conversation_deactivated.connect((conv) => {
                     if (last_active_conversation != null && last_active_conversation.equals(conv)) {
                         last_active_conversation = null;
@@ -769,10 +773,28 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
+    private void apply_color_scheme() {
+        string scheme = Dino.Entities.Settings.normalize_ui_color_scheme(settings.ui_color_scheme);
+        Adw.StyleManager style_mgr = Adw.StyleManager.get_default();
+        if (scheme == "dark") {
+            style_mgr.color_scheme = Adw.ColorScheme.FORCE_DARK;
+        } else if (scheme == "system") {
+            style_mgr.color_scheme = Adw.ColorScheme.DEFAULT;
+        } else {
+            style_mgr.color_scheme = Adw.ColorScheme.FORCE_LIGHT;
+        }
+        apply_classic_theme();
+        apply_window_appearance();
+    }
+
     private void apply_classic_theme() {
         if (classic_theme_css_provider == null) return;
         if (settings.ui_classic_3d) {
-            classic_theme_css_provider.load_from_resource("/im/dino/Dino/classic-3d.css");
+            if (LingoTheme.is_dark_active()) {
+                classic_theme_css_provider.load_from_resource("/im/dino/Dino/classic-3d-dark.css");
+            } else {
+                classic_theme_css_provider.load_from_resource("/im/dino/Dino/classic-3d.css");
+            }
         } else {
             classic_theme_css_provider.load_from_string("");
         }
@@ -964,6 +986,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             }
         }
 
+        bool dark_mode = LingoTheme.is_dark_active();
+        string default_bubble_bg = dark_mode ? "#1c222b" : "#d8e4f0";
+        string classic_chrome_bg = dark_mode ? "#25282e" : "#d8d8d8";
+
         string chat_bg = settings.chatbox_bg_color.strip();
         if (has_bg_img) {
             string bg_path = settings.chatbox_bg_image.strip();
@@ -985,7 +1011,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                     fallback_bg = @"    background-color: $(CustomPopupNotifier.format_rgba_hex(fb_rgba));\n";
                 }
             } else if (bubble_mode) {
-                fallback_bg = "    background-color: #d8e4f0;\n";
+                fallback_bg = @"    background-color: $default_bubble_bg;\n";
             }
             css.append_printf(
                 "window.lingo-chat-window.lingo-has-bg-image .lingo-conversation-area {\n" +
@@ -1044,17 +1070,18 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
                 );
             }
         } else if (bubble_mode) {
-            css.append(
+            css.append_printf(
                 "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area,\n" +
                 "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area scrolledwindow,\n" +
                 "window.lingo-chat-window.lingo-bubble-mode .lingo-conversation-area scrolledwindow > viewport {\n" +
-                "    background-color: #d8e4f0;\n" +
+                "    background-color: %s;\n" +
                 "    background-image: none;\n" +
-                "}\n"
+                "}\n",
+                default_bubble_bg
             );
         }
 
-        css.append(
+        css.append_printf(
             "window.lingo-chat-window .dino-conversation,\n" +
             "window.lingo-chat-window .dino-chatinput {\n" +
             "    background-color: @window_bg_color;\n" +
@@ -1062,9 +1089,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             "}\n" +
             "window.lingo-classic-3d.lingo-chat-window .dino-conversation,\n" +
             "window.lingo-classic-3d.lingo-chat-window .dino-chatinput {\n" +
-            "    background-color: #d8d8d8;\n" +
+            "    background-color: %s;\n" +
             "    background-image: none;\n" +
-            "}\n"
+            "}\n",
+            classic_chrome_bg
         );
 
         string input_bg = settings.chatbox_input_bg_color.strip();
@@ -1072,7 +1100,7 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
         if (input_bg.length > 0 || input_op < 100) {
             Gdk.RGBA in_rgba = Gdk.RGBA();
             if (input_bg.length == 0 || !in_rgba.parse(input_bg)) {
-                in_rgba.parse("#ffffff");
+                in_rgba.parse(dark_mode ? "#1d2025" : "#ffffff");
             }
             int r = ((int) Math.round(in_rgba.red * 255.0)).clamp(0, 255);
             int g = ((int) Math.round(in_rgba.green * 255.0)).clamp(0, 255);
@@ -1080,9 +1108,10 @@ public class Dino.Ui.Application : Adw.Application, Dino.Application {
             double alpha = input_op / 100.0;
             char alpha_buf[32];
             string alpha_str = alpha.format(alpha_buf, "%.2f");
-            double eff_r = in_rgba.red * alpha + 0.85 * (1.0 - alpha);
-            double eff_g = in_rgba.green * alpha + 0.85 * (1.0 - alpha);
-            double eff_b = in_rgba.blue * alpha + 0.85 * (1.0 - alpha);
+            double base_lum = dark_mode ? 0.15 : 0.85;
+            double eff_r = in_rgba.red * alpha + base_lum * (1.0 - alpha);
+            double eff_g = in_rgba.green * alpha + base_lum * (1.0 - alpha);
+            double eff_b = in_rgba.blue * alpha + base_lum * (1.0 - alpha);
             double lum = 0.299 * eff_r + 0.587 * eff_g + 0.114 * eff_b;
             string in_fg = (lum < 0.55) ? "#f0f3f7" : "#1c1e21";
 
