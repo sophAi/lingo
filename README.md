@@ -1,6 +1,6 @@
 # Lingo
 
-**Lingo** 是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）客製化開發的 Linux 桌面 XMPP 即時通訊軟體，提供經典類 Pidgin 的雙視窗、單一好友專注對話視窗、可切換仿 LINE 氣泡框模式與 MATE Panel 系統匣操作體驗，並針對 **Linux Mint MATE 27（Ubuntu 26.04 Resolute）** 與現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
+**Lingo**（`v1.0.0`）是一款基於 [Dino](https://github.com/dino/dino)（`v0.5.1`，Vala + GTK4 + libadwaita + Meson）客製化開發的 Linux 桌面 XMPP 即時通訊軟體，提供經典類 Pidgin 的雙視窗、單一好友專注對話視窗、可切換仿 LINE 氣泡框模式與 MATE Panel 系統匣操作體驗，並針對 **Linux Mint MATE 27（Ubuntu 26.04 Resolute）** 與現代 XMPP 伺服器（如 `chatterboxtown.us`）進行完整適配。
 
 ---
 
@@ -104,6 +104,7 @@ lingo
 dino --profile alice
 ```
 
+* 預設 `.deb` 版本號格式為 `1.0.0+lingo.<commit數>.<YYYYMMDD>.<short-sha>-1mint<ver>`（可透過 `--version` 或 `LINGO_DEB_VERSION` 覆寫）。
 * 打包腳本會自動偵測 `/etc/os-release` 發行版版本（例如 `mint27` / `resolute`），淨化 `PATH`／環境變數以避免混入外部工具鏈，透過 `dpkg-shlibdeps` 自動推算執行期相依套件，移除開發用標頭與 VAPI，完整包含 7 個外掛、5 份 Pidgin 備援 `.wav` 與 3 份 Freedesktop 通話備援 `.oga` 音效，並宣告 `Provides/Conflicts/Replaces: dino-im`。
 * 常用選項：`--version <ver>`、`--output-dir <dir>`、`--build-dir <dir>`、`--skip-tests`、`--no-strip`、`--clean`。
 
